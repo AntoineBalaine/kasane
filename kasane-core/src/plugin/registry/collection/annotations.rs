@@ -203,14 +203,32 @@ impl<'a> PluginView<'a> {
             }
         }
 
-        // Phase 2: Partition legacy annotators (non-unified).
+        // Phase 2: Partition legacy annotators (non-unified, or unified
+        // with only interline/spatial directives).
+        //
+        // A plugin can legitimately emit both kinds of output: an
+        // `annotate(line, ctx)` block returning per-line gutter / bg /
+        // inline decoration, and a `display()` block returning content
+        // annotations like `InsertBefore` / `InsertAfter` (which
+        // categorize as `InterLine`). The unified cache being populated
+        // only means `display()` returned directives — it does not
+        // imply the plugin's per-line annotation work has been
+        // subsumed. We must still run `annotate()` for plugins whose
+        // unified output has no overlap with the per-line concerns
+        // Phase 1 reads from (`decoration`, `inline`).
         let legacy_annotator_slots: Vec<(usize, &PluginSlot)> = self
             .slots
             .iter()
             .enumerate()
             .filter(|(idx, s)| {
-                s.capabilities.contains(PluginCapabilities::ANNOTATOR)
-                    && self.unified_cache.borrow()[*idx].is_none()
+                if !s.capabilities.contains(PluginCapabilities::ANNOTATOR) {
+                    return false;
+                }
+                let cache = self.unified_cache.borrow();
+                match &cache[*idx] {
+                    None => true,
+                    Some(cat) => cat.decoration.is_empty() && cat.inline.is_empty(),
+                }
             })
             .collect();
 
