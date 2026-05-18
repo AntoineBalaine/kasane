@@ -1,4 +1,4 @@
-plugin "lpr_diff" abi_version="3.0.0"
+plugin "lpr_diff" abi_version="6.4.0"
 
 handlers {
     // annotate() emits gutter glyphs ( +, ~, _ ) and line backgrounds

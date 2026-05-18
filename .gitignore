@@ -7,3 +7,13 @@ result-*
 check_links.sh
 fifo-trace.log
 alloc_budget.json
+
+# Imported plugins under examples/wasm/<plugin>/ each have their own
+# Cargo workspace ([workspace] in their Cargo.toml) and produce their
+# own Cargo.lock at build time. They are not tracked.
+/examples/wasm/git-blame/Cargo.lock
+/examples/wasm/git-diff/Cargo.lock
+/examples/wasm/indent-guides/Cargo.lock
+/examples/wasm/lpr-diff/Cargo.lock
+/examples/wasm/lpr-render/Cargo.lock
+/examples/wasm/scrollbar/Cargo.lock

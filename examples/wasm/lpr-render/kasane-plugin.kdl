@@ -1,4 +1,4 @@
-plugin "lpr_render" abi_version="3.0.0"
+plugin "lpr_render" abi_version="6.4.0"
 
 handlers {
     // "annotator" lets annotate() emit gutter glyphs and line backgrounds.

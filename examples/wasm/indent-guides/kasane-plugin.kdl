@@ -1,4 +1,4 @@
-plugin "indent_guides" abi_version="3.0.0"
+plugin "indent_guides" abi_version="6.4.0"
 
 handlers {
     flags "annotator"

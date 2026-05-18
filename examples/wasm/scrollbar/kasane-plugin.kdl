@@ -1,4 +1,4 @@
-plugin "scrollbar" abi_version="3.0.0"
+plugin "scrollbar" abi_version="6.4.0"
 
 handlers {
     flags "contributor" "input-handler"
