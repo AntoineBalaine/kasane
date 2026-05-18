@@ -1,0 +1,12 @@
+---
+source: protocol/tests/round_trip.rs
+expression: r
+---
+{
+  "kind": "thread_create",
+  "file": "src/foo.rs",
+  "start_line": 42,
+  "end_line": 42,
+  "side": "new",
+  "body": "look here"
+}

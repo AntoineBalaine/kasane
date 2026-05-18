@@ -1,0 +1,11 @@
+---
+source: daemon/src/markdown.rs
+expression: md
+---
+I reviewed your code and have the following comments. Please address them.
+
+Reviewing branch `feature` against base `main`.
+
+1. `src/bar.rs:10-15` (resolved) — block-level concern
+2. `src/foo.rs:~20` — deleted-line note
+3. `src/foo.rs:42` — Consider extracting this

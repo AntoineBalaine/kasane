@@ -1,0 +1,24 @@
+---
+source: daemon/tests/integration.rs
+expression: json
+---
+[
+  {
+    "added": [
+      "TWO"
+    ],
+    "new_count": 1,
+    "new_start": 2,
+    "removed": [
+      "two"
+    ]
+  },
+  {
+    "added": [
+      "four"
+    ],
+    "new_count": 1,
+    "new_start": 4,
+    "removed": []
+  }
+]

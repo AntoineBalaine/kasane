@@ -1,5 +1,5 @@
 [workspace]
-members = ["kasane", "kasane-core", "kasane-core-tests", "kasane-internal", "kasane-plugin-package", "kasane-protocol", "kasane-tui", "kasane-macros", "kasane-gui", "kasane-vello-spike", "kasane-wasm-bench", "kasane-wasm", "kasane-syntax", "kasane-wit"]
+members = ["kasane", "kasane-core", "kasane-core-tests", "kasane-internal", "kasane-plugin-package", "kasane-protocol", "kasane-tui", "kasane-macros", "kasane-gui", "kasane-vello-spike", "kasane-wasm-bench", "kasane-wasm", "kasane-syntax", "kasane-wit", "kasane-lpr-daemon", "kasane-lpr-protocol"]
 exclude = ["examples/wasm/cursor-line", "examples/wasm/color-preview", "tools/wasm-test", "kasane-plugin-sdk", "kasane-plugin-sdk-macros", "kasane-plugin-sdk-test", "kasane-wasm-bench/guests/string-echo", "kasane-wasm-bench/guests/element-builder", "kasane-wasm-bench/guests/state-reader", "kasane-wasm-bench/guests/component-plugin", "kasane-wasm/guests/surface-probe"]
 resolver = "3"
 
@@ -65,6 +65,14 @@ kasane-syntax = { path = "kasane-syntax" }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream"] }
 url = "2"
 futures-util = "0.3"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+tokio = { version = "1", features = ["full"] }
+directories = "5"
+proptest = "1"
+insta = { version = "1", features = ["json"] }
+tempfile = "3"
+assert_cmd = "2"
 
 [profile.release]
 lto = "thin"

@@ -1,0 +1,23 @@
+---
+source: protocol/tests/round_trip.rs
+expression: r
+---
+{
+  "kind": "data",
+  "json": {
+    "active_session": "uuid-1",
+    "threads_by_file": {
+      "src/foo.rs": [
+        {
+          "body_preview": "look here",
+          "comment_count": 1,
+          "end_line": 42,
+          "id": "uuid-2",
+          "side": "new",
+          "start_line": 42,
+          "state": "unresolved"
+        }
+      ]
+    }
+  }
+}

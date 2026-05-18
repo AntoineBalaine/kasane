@@ -1,0 +1,16 @@
+---
+source: daemon/tests/git.rs
+expression: changes
+---
+[
+    FileChange {
+        status: Modified,
+        path: "a.txt",
+        old_path: None,
+    },
+    FileChange {
+        status: Added,
+        path: "b.txt",
+        old_path: None,
+    },
+]

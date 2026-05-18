@@ -1,0 +1,18 @@
+---
+source: daemon/tests/git.rs
+expression: changes
+---
+[
+    FileChange {
+        status: Deleted,
+        path: "removed.txt",
+        old_path: None,
+    },
+    FileChange {
+        status: Renamed,
+        path: "renamed.txt",
+        old_path: Some(
+            "rename-me.txt",
+        ),
+    },
+]

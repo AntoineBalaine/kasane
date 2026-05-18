@@ -1,0 +1,9 @@
+---
+source: protocol/tests/round_trip.rs
+expression: r
+---
+{
+  "kind": "session_start",
+  "base": "main",
+  "compare": "feature/foo"
+}

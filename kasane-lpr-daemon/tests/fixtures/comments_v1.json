@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "sourceBranch": "feature/foo",
+  "targetBranch": "main",
+  "sourceCommit": "abc1234",
+  "targetCommit": "def5678",
+  "threads": [
+    {
+      "id": "thread-1",
+      "filePath": "src/foo.rs",
+      "startLine": 42,
+      "endLine": 42,
+      "side": "new",
+      "state": "unresolved",
+      "comments": [
+        {
+          "id": "comment-1",
+          "body": "Consider extracting this to a helper",
+          "author": "antoine",
+          "timestamp": "2026-05-15T14:00:00Z"
+        }
+      ]
+    }
+  ]
+}
