@@ -7,6 +7,7 @@ mod convert;
 pub mod error;
 mod host;
 pub use kasane_plugin_package::manifest;
+pub mod test_support;
 
 mod bindings {
     wasmtime::component::bindgen!({
@@ -24,6 +25,7 @@ pub use error::WasmPluginError;
 /// hidden inside [`adapter`].
 pub use kasane_core::plugin::PluginBridge as WasmPlugin;
 
+use anyhow::Context as _;
 use kasane_core::plugin::ProviderArtifactStage;
 use kasane_plugin_package::package;
 use sha2::{Digest, Sha256};
@@ -231,6 +233,33 @@ impl WasmPluginLoader {
             Arc::clone(&self.epoch_ticker),
         );
         Ok(WasmPlugin::new(plugin))
+    }
+
+    /// Convenience wrapper around [`load_with_manifest`] that handles
+    /// file IO + manifest parsing + a default `WasiCapabilityConfig`.
+    /// Intended for test harnesses (see `kasane_plugin_test_utils`)
+    /// where boilerplate-free loading by file path is the common case.
+    ///
+    /// Production embedders should keep using `load_with_manifest`
+    /// directly — they typically have the bytes and manifest already
+    /// parsed and want explicit control over the capability config.
+    pub fn load_from_path(
+        &self,
+        wasm_path: impl AsRef<Path>,
+        manifest_path: impl AsRef<Path>,
+    ) -> anyhow::Result<WasmPlugin> {
+        let wasm_bytes = std::fs::read(wasm_path.as_ref())
+            .with_context(|| format!("read wasm: {}", wasm_path.as_ref().display()))?;
+        let manifest_text = std::fs::read_to_string(manifest_path.as_ref())
+            .with_context(|| format!("read manifest: {}", manifest_path.as_ref().display()))?;
+        let manifest = manifest::PluginManifest::parse(&manifest_text)
+            .map_err(|e| anyhow::anyhow!("parse manifest: {e}"))?;
+        manifest
+            .validate()
+            .map_err(|e| anyhow::anyhow!("validate manifest: {e}"))?;
+        let caps = WasiCapabilityConfig::default();
+        self.load_with_manifest(&wasm_bytes, &manifest, &caps)
+            .map_err(|(stage, err)| anyhow::anyhow!("{stage:?}: {err}"))
     }
 
     /// Load a WASM plugin using manifest-provided metadata.
