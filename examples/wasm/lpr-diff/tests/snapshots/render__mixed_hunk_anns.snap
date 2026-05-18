@@ -1,0 +1,243 @@
+---
+source: diff-renderer/tests/render.rs
+expression: anns
+---
+[
+    (
+        9,
+        LineAnnotation {
+            left_gutter: Some(
+                Text(
+                    "~",
+                    Inline(
+                        UnresolvedStyle {
+                            style: Style {
+                                fg: Solid(
+                                    [
+                                        220,
+                                        180,
+                                        90,
+                                        255,
+                                    ],
+                                ),
+                                bg: Default,
+                                font_weight: FontWeight(
+                                    400,
+                                ),
+                                font_slant: Normal,
+                                font_features: FontFeatures(
+                                    0,
+                                ),
+                                font_variations: [],
+                                letter_spacing: 0.0,
+                                underline: None,
+                                strikethrough: None,
+                                bidi_override: None,
+                                blink: false,
+                                reverse: false,
+                                dim: false,
+                            },
+                            final_fg: false,
+                            final_bg: false,
+                            final_style: false,
+                        },
+                    ),
+                ),
+            ),
+            right_gutter: None,
+            background: Some(
+                BackgroundLayer {
+                    style: Style {
+                        fg: Default,
+                        bg: Solid(
+                            [
+                                60,
+                                130,
+                                70,
+                                255,
+                            ],
+                        ),
+                        font_weight: FontWeight(
+                            400,
+                        ),
+                        font_slant: Normal,
+                        font_features: FontFeatures(
+                            0,
+                        ),
+                        font_variations: [],
+                        letter_spacing: 0.0,
+                        underline: None,
+                        strikethrough: None,
+                        bidi_override: None,
+                        blink: false,
+                        reverse: false,
+                        dim: false,
+                    },
+                    z_order: 0,
+                    blend: Opaque,
+                },
+            ),
+            priority: 0,
+            inline: None,
+            virtual_text: [],
+        },
+    ),
+    (
+        10,
+        LineAnnotation {
+            left_gutter: Some(
+                Text(
+                    "+",
+                    Inline(
+                        UnresolvedStyle {
+                            style: Style {
+                                fg: Solid(
+                                    [
+                                        120,
+                                        200,
+                                        120,
+                                        255,
+                                    ],
+                                ),
+                                bg: Default,
+                                font_weight: FontWeight(
+                                    400,
+                                ),
+                                font_slant: Normal,
+                                font_features: FontFeatures(
+                                    0,
+                                ),
+                                font_variations: [],
+                                letter_spacing: 0.0,
+                                underline: None,
+                                strikethrough: None,
+                                bidi_override: None,
+                                blink: false,
+                                reverse: false,
+                                dim: false,
+                            },
+                            final_fg: false,
+                            final_bg: false,
+                            final_style: false,
+                        },
+                    ),
+                ),
+            ),
+            right_gutter: None,
+            background: Some(
+                BackgroundLayer {
+                    style: Style {
+                        fg: Default,
+                        bg: Solid(
+                            [
+                                60,
+                                130,
+                                70,
+                                255,
+                            ],
+                        ),
+                        font_weight: FontWeight(
+                            400,
+                        ),
+                        font_slant: Normal,
+                        font_features: FontFeatures(
+                            0,
+                        ),
+                        font_variations: [],
+                        letter_spacing: 0.0,
+                        underline: None,
+                        strikethrough: None,
+                        bidi_override: None,
+                        blink: false,
+                        reverse: false,
+                        dim: false,
+                    },
+                    z_order: 0,
+                    blend: Opaque,
+                },
+            ),
+            priority: 0,
+            inline: None,
+            virtual_text: [],
+        },
+    ),
+    (
+        11,
+        LineAnnotation {
+            left_gutter: Some(
+                Text(
+                    "+",
+                    Inline(
+                        UnresolvedStyle {
+                            style: Style {
+                                fg: Solid(
+                                    [
+                                        120,
+                                        200,
+                                        120,
+                                        255,
+                                    ],
+                                ),
+                                bg: Default,
+                                font_weight: FontWeight(
+                                    400,
+                                ),
+                                font_slant: Normal,
+                                font_features: FontFeatures(
+                                    0,
+                                ),
+                                font_variations: [],
+                                letter_spacing: 0.0,
+                                underline: None,
+                                strikethrough: None,
+                                bidi_override: None,
+                                blink: false,
+                                reverse: false,
+                                dim: false,
+                            },
+                            final_fg: false,
+                            final_bg: false,
+                            final_style: false,
+                        },
+                    ),
+                ),
+            ),
+            right_gutter: None,
+            background: Some(
+                BackgroundLayer {
+                    style: Style {
+                        fg: Default,
+                        bg: Solid(
+                            [
+                                60,
+                                130,
+                                70,
+                                255,
+                            ],
+                        ),
+                        font_weight: FontWeight(
+                            400,
+                        ),
+                        font_slant: Normal,
+                        font_features: FontFeatures(
+                            0,
+                        ),
+                        font_variations: [],
+                        letter_spacing: 0.0,
+                        underline: None,
+                        strikethrough: None,
+                        bidi_override: None,
+                        blink: false,
+                        reverse: false,
+                        dim: false,
+                    },
+                    z_order: 0,
+                    blend: Opaque,
+                },
+            ),
+            priority: 0,
+            inline: None,
+            virtual_text: [],
+        },
+    ),
+]

@@ -1,0 +1,31 @@
+plugin "git_diff" abi_version="3.0.0"
+
+capabilities {
+    wasi "process" "monotonic-clock"
+}
+
+handlers {
+    // "content-annotator" lets the plugin's display() InsertAfter directives
+    // reach the host's content-annotation collector. Without it, the inline
+    // removed-line view never renders even though display() returns
+    // directives correctly (see kasane-core/.../registry/collection.rs:1014).
+    flags "annotator" "content-annotator" "io-handler"
+    publish_topics "git.diff.marks"
+}
+
+view {
+    deps "plugin-state" "buffer-content" "options"
+}
+
+// Option-observing model:
+//   set-option -add window ui_options "kasane_git_diff_show_gutter=true"
+//   set-option -add window ui_options "kasane_git_diff_show_inline=true"
+//
+// The plugin observes those keys and renders accordingly. No `commands {}`
+// block, no actions, no dynamic surfaces — pure rendering plugin.
+//
+// Past-diff viewing (`:git diff <ref>` output) lives in plain kakrc; see
+// `kakrc/gitdiff-show-ref.kak` (shipped with this plugin) for a
+// scratch-buffer-based implementation that's strictly nicer than the
+// previous surface-based composer/viewer (full kak buffer semantics:
+// search, write to file).

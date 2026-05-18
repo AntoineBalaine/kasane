@@ -1,0 +1,15 @@
+plugin "indent_guides" abi_version="3.0.0"
+
+handlers {
+    flags "annotator"
+}
+
+view {
+    deps "buffer-content" "options" "settings"
+}
+
+settings {
+    style type="string" default="rainbow" description="Indent guide colour mode" {
+        enum "rainbow" "monochrome"
+    }
+}

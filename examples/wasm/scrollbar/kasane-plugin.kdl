@@ -1,0 +1,10 @@
+plugin "scrollbar" abi_version="3.0.0"
+
+handlers {
+    flags "contributor" "input-handler"
+    subscribe_topics "git.diff.marks"
+}
+
+view {
+    deps "buffer-content" "buffer-cursor" "options"
+}

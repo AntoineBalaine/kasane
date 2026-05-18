@@ -1,0 +1,34 @@
+plugin "lpr_render" abi_version="3.0.0"
+
+handlers {
+    // "annotator" lets annotate() emit gutter glyphs and line backgrounds.
+    // "content-annotator" lets display() InsertAfter directives reach
+    // the host's content-annotation collector — without it the inline
+    // thread-body previews would be returned correctly by the plugin
+    // but never rendered (same gotcha hit by git-diff's removed-line view).
+    flags "annotator" "content-annotator"
+    // Publishes the focused buffer's threaded-line map so the scrollbar
+    // (and any future consumer) can render stripes without keeping its
+    // own thread state. Payload: Vec<(line, code)> where code is
+    // 0=unresolved, 1=resolved — same shape as git.diff.marks.
+    publish_topics "lpr.threads"
+}
+
+view {
+    // Re-notify on every ui_options change so the renderer picks up the
+    // kasane_lpr_threads payload published by the kakrc.
+    deps "buffer-content" "options"
+}
+
+// Option-observing model. The kakrc publishes the active session's
+// threads via:
+//
+//   set-option -add window ui_options "kasane_lpr_threads={...JSON...}"
+//
+// The payload shape is described in docs/plans/local-pr-review-tier1.md
+// ("ui_option contract"): { active_session, threads_by_file: { path: [...] } }.
+//
+// Buffer naming convention: working-tree buffers anchor threads to the
+// NEW side; buffers named *lpr-base:<path>* anchor to the OLD side.
+// The renderer pattern-matches on the buffer name to decide which side
+// to look up.

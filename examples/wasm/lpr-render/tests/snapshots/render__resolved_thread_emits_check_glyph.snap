@@ -1,0 +1,47 @@
+---
+source: renderer/tests/render.rs
+expression: anns
+---
+[
+    (
+        4,
+        LineAnnotation {
+            left_gutter: Some(
+                Text(
+                    "✓",
+                    Inline(
+                        UnresolvedStyle {
+                            style: Style {
+                                fg: Default,
+                                bg: Default,
+                                font_weight: FontWeight(
+                                    400,
+                                ),
+                                font_slant: Normal,
+                                font_features: FontFeatures(
+                                    0,
+                                ),
+                                font_variations: [],
+                                letter_spacing: 0.0,
+                                underline: None,
+                                strikethrough: None,
+                                bidi_override: None,
+                                blink: false,
+                                reverse: false,
+                                dim: false,
+                            },
+                            final_fg: false,
+                            final_bg: false,
+                            final_style: false,
+                        },
+                    ),
+                ),
+            ),
+            right_gutter: None,
+            background: None,
+            priority: 0,
+            inline: None,
+            virtual_text: [],
+        },
+    ),
+]

@@ -1,0 +1,226 @@
+---
+source: diff-renderer/tests/render.rs
+expression: directives
+---
+[
+    InsertAfter {
+        line: 1,
+        content: StyledLine(
+            [
+                Atom {
+                    contents: "- ",
+                    style: UnresolvedStyle {
+                        style: Style {
+                            fg: Default,
+                            bg: Solid(
+                                [
+                                    140,
+                                    60,
+                                    65,
+                                    255,
+                                ],
+                            ),
+                            font_weight: FontWeight(
+                                400,
+                            ),
+                            font_slant: Normal,
+                            font_features: FontFeatures(
+                                0,
+                            ),
+                            font_variations: [],
+                            letter_spacing: 0.0,
+                            underline: None,
+                            strikethrough: None,
+                            bidi_override: None,
+                            blink: false,
+                            reverse: false,
+                            dim: false,
+                        },
+                        final_fg: false,
+                        final_bg: false,
+                        final_style: false,
+                    },
+                },
+                Atom {
+                    contents: "gone1",
+                    style: UnresolvedStyle {
+                        style: Style {
+                            fg: Default,
+                            bg: Solid(
+                                [
+                                    140,
+                                    60,
+                                    65,
+                                    255,
+                                ],
+                            ),
+                            font_weight: FontWeight(
+                                400,
+                            ),
+                            font_slant: Normal,
+                            font_features: FontFeatures(
+                                0,
+                            ),
+                            font_variations: [],
+                            letter_spacing: 0.0,
+                            underline: None,
+                            strikethrough: None,
+                            bidi_override: None,
+                            blink: false,
+                            reverse: false,
+                            dim: false,
+                        },
+                        final_fg: false,
+                        final_bg: false,
+                        final_style: false,
+                    },
+                },
+                Atom {
+                    contents: "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                ",
+                    style: UnresolvedStyle {
+                        style: Style {
+                            fg: Default,
+                            bg: Solid(
+                                [
+                                    140,
+                                    60,
+                                    65,
+                                    255,
+                                ],
+                            ),
+                            font_weight: FontWeight(
+                                400,
+                            ),
+                            font_slant: Normal,
+                            font_features: FontFeatures(
+                                0,
+                            ),
+                            font_variations: [],
+                            letter_spacing: 0.0,
+                            underline: None,
+                            strikethrough: None,
+                            bidi_override: None,
+                            blink: false,
+                            reverse: false,
+                            dim: false,
+                        },
+                        final_fg: false,
+                        final_bg: false,
+                        final_style: false,
+                    },
+                },
+            ],
+        ),
+        priority: 0,
+    },
+    InsertAfter {
+        line: 1,
+        content: StyledLine(
+            [
+                Atom {
+                    contents: "- ",
+                    style: UnresolvedStyle {
+                        style: Style {
+                            fg: Default,
+                            bg: Solid(
+                                [
+                                    140,
+                                    60,
+                                    65,
+                                    255,
+                                ],
+                            ),
+                            font_weight: FontWeight(
+                                400,
+                            ),
+                            font_slant: Normal,
+                            font_features: FontFeatures(
+                                0,
+                            ),
+                            font_variations: [],
+                            letter_spacing: 0.0,
+                            underline: None,
+                            strikethrough: None,
+                            bidi_override: None,
+                            blink: false,
+                            reverse: false,
+                            dim: false,
+                        },
+                        final_fg: false,
+                        final_bg: false,
+                        final_style: false,
+                    },
+                },
+                Atom {
+                    contents: "gone2",
+                    style: UnresolvedStyle {
+                        style: Style {
+                            fg: Default,
+                            bg: Solid(
+                                [
+                                    140,
+                                    60,
+                                    65,
+                                    255,
+                                ],
+                            ),
+                            font_weight: FontWeight(
+                                400,
+                            ),
+                            font_slant: Normal,
+                            font_features: FontFeatures(
+                                0,
+                            ),
+                            font_variations: [],
+                            letter_spacing: 0.0,
+                            underline: None,
+                            strikethrough: None,
+                            bidi_override: None,
+                            blink: false,
+                            reverse: false,
+                            dim: false,
+                        },
+                        final_fg: false,
+                        final_bg: false,
+                        final_style: false,
+                    },
+                },
+                Atom {
+                    contents: "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                ",
+                    style: UnresolvedStyle {
+                        style: Style {
+                            fg: Default,
+                            bg: Solid(
+                                [
+                                    140,
+                                    60,
+                                    65,
+                                    255,
+                                ],
+                            ),
+                            font_weight: FontWeight(
+                                400,
+                            ),
+                            font_slant: Normal,
+                            font_features: FontFeatures(
+                                0,
+                            ),
+                            font_variations: [],
+                            letter_spacing: 0.0,
+                            underline: None,
+                            strikethrough: None,
+                            bidi_override: None,
+                            blink: false,
+                            reverse: false,
+                            dim: false,
+                        },
+                        final_fg: false,
+                        final_bg: false,
+                        final_style: false,
+                    },
+                },
+            ],
+        ),
+        priority: 0,
+    },
+]

@@ -1,0 +1,25 @@
+plugin "lpr_diff" abi_version="3.0.0"
+
+handlers {
+    // annotate() emits gutter glyphs ( +, ~, _ ) and line backgrounds
+    // for added/modified rows. content-annotator lets display() emit
+    // InsertAfter directives for the inline removed-line virtual rows
+    // — same gotcha git-diff and lpr_render hit; without it the
+    // directives are returned but not rendered.
+    flags "annotator" "content-annotator"
+}
+
+view {
+    deps "buffer-content" "options"
+}
+
+// Option-observing model — the kakrc's lpr--publish-diff helper sets
+// these after :lpr-start and on every WinDisplay/BufCreate inside the
+// review repo. The renderer treats them as the source of truth and
+// re-classifies marks whenever the payload changes.
+//
+//   kasane_lpr_repo_root  = "/abs/path/to/repo"
+//   kasane_lpr_diff_hunks = {"<rel-path>": [<Hunk>, ...], ...}
+//
+// Hunk shape matches kasane_lpr_protocol::Hunk:
+//   { new_start, new_count, added: [...], removed: [...] }

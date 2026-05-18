@@ -1,0 +1,54 @@
+---
+source: diff-renderer/tests/render.rs
+expression: anns
+---
+[
+    (
+        1,
+        LineAnnotation {
+            left_gutter: Some(
+                Text(
+                    "_",
+                    Inline(
+                        UnresolvedStyle {
+                            style: Style {
+                                fg: Solid(
+                                    [
+                                        220,
+                                        100,
+                                        100,
+                                        255,
+                                    ],
+                                ),
+                                bg: Default,
+                                font_weight: FontWeight(
+                                    400,
+                                ),
+                                font_slant: Normal,
+                                font_features: FontFeatures(
+                                    0,
+                                ),
+                                font_variations: [],
+                                letter_spacing: 0.0,
+                                underline: None,
+                                strikethrough: None,
+                                bidi_override: None,
+                                blink: false,
+                                reverse: false,
+                                dim: false,
+                            },
+                            final_fg: false,
+                            final_bg: false,
+                            final_style: false,
+                        },
+                    ),
+                ),
+            ),
+            right_gutter: None,
+            background: None,
+            priority: 0,
+            inline: None,
+            virtual_text: [],
+        },
+    ),
+]

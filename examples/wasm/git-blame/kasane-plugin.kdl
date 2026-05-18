@@ -1,0 +1,13 @@
+plugin "git_blame" abi_version="3.0.0"
+
+capabilities {
+    wasi "process" "monotonic-clock"
+}
+
+handlers {
+    flags "annotator" "io-handler"
+}
+
+view {
+    deps "plugin-state" "buffer-cursor" "buffer-content" "options"
+}

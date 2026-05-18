@@ -1,0 +1,25 @@
+[package]
+name = "kasane-wasm-lpr"
+edition = "2024"
+version = "0.1.0"
+license = "MIT"
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+kasane-plugin-sdk = { path = "../../../kasane-plugin-sdk" }
+wit-bindgen = "0.53"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+
+[dev-dependencies]
+kasane-plugin-test-utils = { path = "../../../kasane-plugin-test-utils" }
+insta = { version = "1", features = ["json"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
