@@ -494,6 +494,7 @@ pub(crate) fn build_buffer_core_parts(
         display_map: Some(Arc::clone(&display_map)),
         pane_surface_id: None,
         pane_focused: true,
+        window_top: state.window_top(),
     };
     let annotations = registry.collect_annotations(&app_view, &annotate_ctx);
     let line_backgrounds = annotations.line_backgrounds;
@@ -589,14 +590,15 @@ pub(crate) fn insert_virtual_gutter_rows(
 ) -> Option<Element> {
     use crate::display::ContentAnchor;
     let column = gutter?;
-    let (children, gap, align, cross_align) = match column {
+    let (children, gap, align, cross_align, slot) = match column {
         Element::Flex {
             direction: Direction::Column,
             children,
             gap,
             align,
             cross_align,
-        } => (children, gap, align, cross_align),
+            slot,
+        } => (children, gap, align, cross_align, slot),
         // collect_annotations only builds Column gutters; pass through
         // any unexpected shape unchanged rather than silently dropping it.
         other => return Some(other),
@@ -623,10 +625,11 @@ pub(crate) fn insert_virtual_gutter_rows(
             gap,
             align,
             cross_align,
+            slot,
         });
     }
 
-    let blank = || FlexChild::fixed(Element::text(" ", crate::protocol::WireFace::default()));
+    let blank = || FlexChild::fixed(Element::text(" ", crate::protocol::Style::default()));
     let mut out: Vec<FlexChild> = Vec::with_capacity(children.len() + inserts.len() + prepend);
     for _ in 0..prepend {
         out.push(blank());
@@ -645,6 +648,7 @@ pub(crate) fn insert_virtual_gutter_rows(
         gap,
         align,
         cross_align,
+        slot,
     })
 }
 

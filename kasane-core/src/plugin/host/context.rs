@@ -304,6 +304,14 @@ pub struct AnnotateContext {
     pub display_map: Option<DisplayMapRef>,
     pub pane_surface_id: Option<SurfaceId>,
     pub pane_focused: bool,
+    /// Absolute file line number (0-indexed) of the first visible buffer line.
+    ///
+    /// Annotators receive an absolute file line number in the `line` argument
+    /// of `annotate_line_with_ctx` (and the `decorate_*` family), matching the
+    /// Neovim extmark / VS Code Position / LSP convention. Plugins that need
+    /// the window-local position can compute `line - window_top` themselves
+    /// when indexing into windowed state such as `observed.lines`.
+    pub window_top: usize,
 }
 
 /// A background layer with z-ordering and blend mode.

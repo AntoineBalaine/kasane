@@ -1142,6 +1142,7 @@ mod tests {
             display_map: None,
             pane_surface_id: None,
             pane_focused: true,
+            window_top: 0,
         };
 
         // Bridges expose decomposed annotations directly. The unified
@@ -1285,6 +1286,7 @@ mod tests {
             display_map: None,
             pane_surface_id: None,
             pane_focused: true,
+            window_top: 0,
         };
         let result = runtime
             .view()

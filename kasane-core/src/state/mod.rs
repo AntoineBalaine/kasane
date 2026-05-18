@@ -474,6 +474,23 @@ impl AppState {
         0..self.observed.lines.len()
     }
 
+    /// Absolute file line number (0-indexed) of the first visible buffer line.
+    ///
+    /// Read from the `kasane_window_range` ui_option published by the kasane
+    /// init script's `WinDisplay`/`NormalIdle`/`InsertIdle`/`WinResize`
+    /// hooks. Kakoune's `%val{window_range}` reports `<line> <col> <rows> <cols>`
+    /// with line/col already 0-indexed (verified against `:echo`), so no
+    /// adjustment is needed. Falls back to `0` if the option is absent or
+    /// malformed.
+    pub fn window_top(&self) -> usize {
+        self.observed
+            .ui_options
+            .get("kasane_window_range")
+            .and_then(|s| s.split_whitespace().next())
+            .and_then(|n| n.parse::<usize>().ok())
+            .unwrap_or(0)
+    }
+
     /// Number of buffer lines currently loaded.
     pub fn buffer_line_count(&self) -> usize {
         self.observed.lines.len()

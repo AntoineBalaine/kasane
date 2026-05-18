@@ -664,6 +664,7 @@ fn backend_background_annotation() {
         display_map: None,
         pane_surface_id: None,
         pane_focused: true,
+        window_top: 0,
     };
 
     // Line 5 should match cursor line
@@ -885,6 +886,7 @@ fn backend_selection_background_annotation() {
         display_map: None,
         pane_surface_id: None,
         pane_focused: true,
+        window_top: 0,
     };
 
     // Lines within selection range should match
@@ -918,6 +920,7 @@ fn backend_selection_empty_selections() {
         display_map: None,
         pane_surface_id: None,
         pane_focused: true,
+        window_top: 0,
     };
 
     assert!(
@@ -1221,6 +1224,7 @@ fn backend_gutter_annotation() {
         display_map: None,
         pane_surface_id: None,
         pane_focused: true,
+        window_top: 0,
     };
 
     // Left gutter should return element
@@ -1253,6 +1257,7 @@ abs kind="gutter" side="left" text="{line_number:3} " face="rgb:ffffff+b" line-w
         display_map: None,
         pane_surface_id: None,
         pane_focused: true,
+        window_top: 0,
     };
 
     // Cursor line (5) should match
@@ -1294,6 +1299,7 @@ fn backend_gutter_global_when_disabled() {
         display_map: None,
         pane_surface_id: None,
         pane_focused: true,
+        window_top: 0,
     };
 
     // Global when disabled → None for all lines

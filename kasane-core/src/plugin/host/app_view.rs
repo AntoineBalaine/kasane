@@ -457,6 +457,16 @@ impl<'a> AppView<'a> {
         self.state.visible_line_range()
     }
 
+    /// Absolute file line number (0-indexed) of the first visible buffer line.
+    ///
+    /// Wraps [`AppState::window_top`]; see that method for the source of truth.
+    /// Used by annotators that need to convert their window-local loop index
+    /// into an absolute file line for indexing buffer-wide state.
+    #[inline]
+    pub fn window_top(&self) -> usize {
+        self.state.window_top()
+    }
+
     /// Whether the cursor is in prompt mode.
     #[inline]
     pub fn is_prompt_mode(&self) -> bool {

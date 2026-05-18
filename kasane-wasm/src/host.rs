@@ -247,13 +247,15 @@ impl bindings::kasane::plugin::host_state::Host for HostState {
             .unwrap_or(self.line_count)
     }
     fn get_window_top_line(&mut self) -> u32 {
-        // %val{window_range} is "<line> <col> <rows> <cols>", 1-indexed.
-        // Convert to a 0-indexed buffer line; absent/malformed → 0.
+        // %val{window_range} is "<line> <col> <rows> <cols>", 0-indexed
+        // (verified against `:echo %val{window_range}` in a live kak —
+        // reports `116 0 44 145` for a window whose top visible content is
+        // at file line 117, i.e. the line is already 0-indexed). No
+        // adjustment needed. Absent/malformed → 0.
         self.ui_options
             .get("kasane_window_range")
             .and_then(|s| s.split_whitespace().next())
             .and_then(|n| n.parse::<u32>().ok())
-            .map(|n| n.saturating_sub(1))
             .unwrap_or(0)
     }
     fn get_cols(&mut self) -> u16 {
@@ -296,9 +298,16 @@ impl bindings::kasane::plugin::host_state::Host for HostState {
         self.backend_cell_metrics.is_some()
     }
     fn get_line_text(&mut self, line: u32) -> Option<String> {
-        let idx = line as usize;
-        if idx < self.lines.len() {
-            let text: String = self.lines[idx]
+        // The `line` argument is an absolute (0-indexed) file line number per
+        // the annotator convention. Translate to a window-local index by
+        // subtracting `window_top` before indexing into `self.lines`, which
+        // kakoune sends as a windowed slice. Lines outside the current
+        // viewport return `None`.
+        let window_top = self.get_window_top_line();
+        let abs = line as usize;
+        let local = abs.checked_sub(window_top as usize)?;
+        if local < self.lines.len() {
+            let text: String = self.lines[local]
                 .iter()
                 .map(|atom| atom.contents.as_str())
                 .collect();
@@ -308,8 +317,13 @@ impl bindings::kasane::plugin::host_state::Host for HostState {
         }
     }
     fn is_line_dirty(&mut self, line: u32) -> bool {
-        let idx = line as usize;
-        self.lines_dirty.get(idx).copied().unwrap_or(false)
+        // See `get_line_text` for the absolute-vs-window-local convention.
+        let window_top = self.get_window_top_line();
+        let abs = line as usize;
+        let Some(local) = abs.checked_sub(window_top as usize) else {
+            return false;
+        };
+        self.lines_dirty.get(local).copied().unwrap_or(false)
     }
 
     fn get_lines_text(&mut self, start: u32, end: u32) -> Vec<String> {

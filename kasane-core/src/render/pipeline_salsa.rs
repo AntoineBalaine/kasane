@@ -250,48 +250,15 @@ impl SalsaViewSource<'_> {
         overlays.extend(info_overlays);
 
         let display_map = salsa_views::display_map_query(db, h.display_directives);
-        // Build a SegmentMap so cursor positioning knows about the virtual
-        // rows that `segment_buffer` inserted for content annotations.
-        // Without it, `buffer_line_to_screen_y` falls back to the legacy
-        // path that doesn't account for inserted rows — kak bakes the
-        // cursor face into the buffer cell (which renders at the
-        // POST-segmentation screen row via the segmented Element tree),
-        // while crossterm positions the terminal cursor at the
-        // PRE-segmentation row. The user sees both: a phantom terminal
-        // cursor stacked above the real kak-painted cell whenever the
-        // cursor sits below an inserted row.
-        let segment_map = {
-            use crate::display::segment_map::SegmentMap;
-            let content_annotations = h.content_annotations.annotations(db);
-            if content_annotations.is_empty() {
-                None
-            } else {
-                let mut anchors: Vec<(usize, usize)> = content_annotations
-                    .iter()
-                    .map(|ann| {
-                        use crate::display::ContentAnchor;
-                        let line = match &ann.anchor {
-                            ContentAnchor::InsertAfter(n) => *n,
-                            // InsertBefore(n) renders the virtual row
-                            // BEFORE display line n — anchor it AFTER n-1
-                            // for the same screen-y effect. n==0 stays at
-                            // 0 (SegmentMap treats it as a leading
-                            // embedded segment).
-                            ContentAnchor::InsertBefore(n) => n.saturating_sub(1),
-                        };
-                        (line, 1usize)
-                    })
-                    .collect();
-                anchors.sort_by_key(|(line, _)| *line);
-                let display_line_count = state.observed.lines.len();
-                let viewport_height = state.available_height() as usize;
-                Some(std::sync::Arc::new(SegmentMap::build(
-                    display_line_count,
-                    &anchors,
-                    viewport_height,
-                )))
-            }
-        };
+        // SegmentMap construction for cursor positioning above content
+        // annotations is deferred — upstream's Salsa pipeline retired the
+        // `content_annotations` input that the perken-side computation
+        // depended on. The annotations are still collected inline by the
+        // legacy view path at `build_buffer_surface_concrete`, so the
+        // legacy cursor-positioning path remains correct for that flow.
+        // Revisit once a Salsa-friendly content-annotation source is
+        // available.
+        let segment_map = None;
         view::ViewSections {
             base: base_el,
             overlays,
@@ -938,6 +905,7 @@ fn compose_base_from_salsa(
         display_map: Some(display_map_ref),
         pane_surface_id: None,
         pane_focused: true,
+        window_top: state.window_top(),
     };
     let ann = registry.collect_annotations(&crate::plugin::AppView::new(state), &annotate_ctx);
     let line_backgrounds = ann.line_backgrounds.map(Arc::new);
@@ -993,6 +961,7 @@ fn compose_base_from_salsa(
                 display_map: Some(Arc::clone(display_map)),
                 pane_surface_id: None,
                 pane_focused: true,
+                window_top: state.window_top(),
             };
             registry.collect_content_annotations(&crate::plugin::AppView::new(state), &annotate_ctx)
         } else {
@@ -1010,8 +979,8 @@ fn compose_base_from_salsa(
     // Splice matching blank rows into the gutter columns so they stay
     // aligned with the segmented buffer (which now has virtual rows
     // between sub-BufferRefs). See `view::insert_virtual_gutter_rows`.
-    let left_gutter = view::insert_virtual_gutter_rows(left_gutter, content_annotations);
-    let right_gutter = view::insert_virtual_gutter_rows(right_gutter, content_annotations);
+    let left_gutter = view::insert_virtual_gutter_rows(left_gutter, &content_annotations);
+    let right_gutter = view::insert_virtual_gutter_rows(right_gutter, &content_annotations);
 
     // Apply buffer transform chain: use the pure-patch fast path when
     // every TRANSFORMER plugin returns a pure ElementPatch; otherwise

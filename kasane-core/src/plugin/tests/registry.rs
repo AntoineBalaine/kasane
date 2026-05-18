@@ -963,6 +963,7 @@ fn test_decomposed_annotator_produces_gutter_and_background() {
         display_map: None,
         pane_surface_id: None,
         pane_focused: true,
+        window_top: 0,
     };
 
     let result = view.collect_annotations(&AppView::new(&state), &ctx);
@@ -995,6 +996,7 @@ fn test_mixed_decomposed_and_legacy_annotators() {
         display_map: None,
         pane_surface_id: None,
         pane_focused: true,
+        window_top: 0,
     };
 
     let result = view.collect_annotations(&AppView::new(&state), &ctx);
@@ -1552,6 +1554,7 @@ fn unified_display_decoration_routed_to_annotations() {
         display_map: None,
         pane_surface_id: None,
         pane_focused: true,
+        window_top: 0,
     };
 
     let result = view.collect_annotations(&AppView::new(&state), &ctx);
@@ -1594,6 +1597,7 @@ fn unified_display_interline_routed_to_content_annotations() {
         display_map: None,
         pane_surface_id: None,
         pane_focused: true,
+        window_top: 0,
     };
 
     let annotations = view.collect_content_annotations(&AppView::new(&state), &ctx);
@@ -1628,6 +1632,7 @@ fn unified_display_cache_called_once() {
         display_map: None,
         pane_surface_id: None,
         pane_focused: true,
+        window_top: 0,
     };
 
     // Call all three collection methods
@@ -1660,6 +1665,7 @@ fn unified_and_legacy_annotators_coexist() {
         display_map: None,
         pane_surface_id: None,
         pane_focused: true,
+        window_top: 0,
     };
 
     let result = view.collect_annotations(&AppView::new(&state), &ctx);

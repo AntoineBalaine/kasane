@@ -214,7 +214,20 @@ impl<'a> PluginView<'a> {
             })
             .collect();
 
+        // Annotators receive an absolute (0-indexed) file line number rather
+        // than the window-local loop index. Plugins that key state by file
+        // line (git-diff marks, scrollbar stripes, future LSP overlays)
+        // otherwise short-circuit on any file longer than one viewport, since
+        // their index keyed by absolute line never collides with the
+        // window-local index the host previously passed. Window-local indexing
+        // for `observed.lines` and `lines_dirty` is preserved through
+        // `host_state::get_line_text` / `is_line_dirty`, which subtract
+        // `window_top` from the absolute argument back to a window-local
+        // index. Convention matches Neovim extmark / VS Code Position / LSP.
+        let window_top = state.window_top();
+
         for line in 0..line_count {
+            let abs_line = window_top + line;
             // Start with unified entries for this line
             let mut left_parts = uni_left.remove(&line).unwrap_or_default();
             let mut right_parts = uni_right.remove(&line).unwrap_or_default();
@@ -243,23 +256,23 @@ impl<'a> PluginView<'a> {
                     // method directly.
                     let left = slot
                         .backend
-                        .decorate_gutter(GutterSide::Left, line, state, ctx);
+                        .decorate_gutter(GutterSide::Left, abs_line, state, ctx);
                     if let Some((prio, el)) = left {
                         left_parts.push((prio, pid.clone(), el));
                         has_left = true;
                     }
                     let right = slot
                         .backend
-                        .decorate_gutter(GutterSide::Right, line, state, ctx);
+                        .decorate_gutter(GutterSide::Right, abs_line, state, ctx);
                     if let Some((prio, el)) = right {
                         right_parts.push((prio, pid.clone(), el));
                         has_right = true;
                     }
-                    let bg = slot.backend.decorate_background(line, state, ctx);
+                    let bg = slot.backend.decorate_background(abs_line, state, ctx);
                     if let Some(bg) = bg {
                         bg_layers.push((bg, pid.clone()));
                     }
-                    let inline = slot.backend.decorate_inline(line, state, ctx);
+                    let inline = slot.backend.decorate_inline(abs_line, state, ctx);
                     if let Some(inline) = inline {
                         if inline_decorations[line].is_some() {
                             tracing::warn!(
@@ -271,7 +284,7 @@ impl<'a> PluginView<'a> {
                             has_inline = true;
                         }
                     }
-                    let virtual_text = slot.backend.annotate_virtual_text(line, state, ctx);
+                    let virtual_text = slot.backend.annotate_virtual_text(abs_line, state, ctx);
                     for vt in virtual_text {
                         if !vt.atoms.is_empty() {
                             vt_parts.push((vt.priority, pid.clone(), vt.atoms));
@@ -280,7 +293,7 @@ impl<'a> PluginView<'a> {
                 } else {
                     // Monolithic path: single `annotate_line_with_ctx`
                     // call returning the full LineAnnotation.
-                    let ann = slot.backend.annotate_line_with_ctx(line, state, ctx);
+                    let ann = slot.backend.annotate_line_with_ctx(abs_line, state, ctx);
                     if let Some(ann) = ann {
                         let prio = ann.priority;
                         if let Some(el) = ann.left_gutter {
@@ -414,11 +427,20 @@ impl<'a> PluginView<'a> {
                 continue;
             }
 
-            // Unified path: convert InterLine directives to ContentAnnotation
+            // Unified path: convert InterLine directives to ContentAnnotation.
+            //
+            // Plugins emit InsertBefore/InsertAfter with absolute file line
+            // numbers (matching the annotator absolute-line convention).
+            // ContentAnchor::Insert* downstream is indexed against the
+            // window-local `state.lines` slice, so we translate by
+            // subtracting `window_top`. Directives whose line falls outside
+            // the current window are dropped — the next viewport tick will
+            // re-emit them once the window catches up.
             if self.ensure_unified_cached(idx, state) {
                 let cache = self.unified_cache.borrow();
                 if let Some(cat) = &cache[idx] {
                     let pid = slot.backend.id();
+                    let window_top = state.window_top();
                     let mut converted = Vec::new();
                     for td in &cat.interline {
                         match &td.directive {
@@ -427,8 +449,11 @@ impl<'a> PluginView<'a> {
                                 content,
                                 priority,
                             } => {
+                                let Some(rel) = line.checked_sub(window_top) else {
+                                    continue;
+                                };
                                 converted.push(ContentAnnotation {
-                                    anchor: ContentAnchor::InsertBefore(*line),
+                                    anchor: ContentAnchor::InsertBefore(rel),
                                     element: content.clone(),
                                     plugin_id: pid.clone(),
                                     priority: *priority,
@@ -439,8 +464,11 @@ impl<'a> PluginView<'a> {
                                 content,
                                 priority,
                             } => {
+                                let Some(rel) = line.checked_sub(window_top) else {
+                                    continue;
+                                };
                                 converted.push(ContentAnnotation {
-                                    anchor: ContentAnchor::InsertAfter(*line),
+                                    anchor: ContentAnchor::InsertAfter(rel),
                                     element: content.clone(),
                                     plugin_id: pid.clone(),
                                     priority: *priority,

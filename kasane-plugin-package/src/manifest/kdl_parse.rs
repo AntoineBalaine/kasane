@@ -191,14 +191,6 @@ fn parse_handlers_section(node: &KdlNode) -> Result<HandlersSection, ManifestErr
             "subscribe_topics" => {
                 h.subscribe_topics = collect_string_args(child, "handlers.subscribe_topics")?
             }
-            "extensions_defined" => {
-                h.extensions_defined =
-                    collect_string_args(child, "handlers.extensions_defined")?
-            }
-            "extensions_consumed" => {
-                h.extensions_consumed =
-                    collect_string_args(child, "handlers.extensions_consumed")?
-            }
             other => {
                 return Err(err(&format!(
                     "unknown child of `handlers`: {other}"
