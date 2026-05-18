@@ -23,8 +23,8 @@ pub fn run(name: &str, template: PluginTemplate) -> Result<()> {
 
     fs::write(dir.join("Cargo.toml"), templates::cargo_toml(name))?;
     fs::write(
-        dir.join("kasane-plugin.toml"),
-        templates::plugin_manifest_toml(name, template),
+        dir.join("kasane-plugin.kdl"),
+        templates::plugin_manifest_kdl(name, template),
     )?;
     fs::write(src_dir.join("lib.rs"), templates::lib_rs(name, template))?;
     fs::write(dir.join(".gitignore"), templates::gitignore())?;

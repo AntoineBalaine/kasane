@@ -586,12 +586,11 @@ mod tests {
         let source_path = root.join(format!("{plugin_id}.kpk"));
         let manifest = PluginManifest::parse(&format!(
             r#"
-[plugin]
-id = "{plugin_id}"
-abi_version = "6.4.0"
+plugin "{plugin_id}" abi_version="6.4.0"
 
-[handlers]
-flags = ["contributor"]
+handlers {{
+    flags "contributor"
+}}
 "#
         ))
         .unwrap();

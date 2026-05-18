@@ -66,7 +66,7 @@ entirety:
 
 ```rust
 kasane_plugin_sdk::define_plugin! {
-    manifest: "kasane-plugin.toml",
+    manifest: "kasane-plugin.kdl",
 
     state {
         #[bind(host_state::get_cursor_line(), on: dirty::BUFFER)]

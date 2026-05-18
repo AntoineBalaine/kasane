@@ -1,8 +1,13 @@
-//! Plugin manifest — static TOML declaration for plugin metadata.
+//! Plugin manifest — static KDL declaration for plugin metadata.
 //!
 //! This schema is the source-of-truth input for package building. It remains
 //! separate from the runtime package header, which is generated from this
 //! manifest in canonical form.
+//!
+//! As of manifest version 3, the on-disk format is **KDL** (kasane-plugin.kdl).
+//! TOML is no longer accepted. Plugin authors declaring typed settings can
+//! also include an `enum { ... }` constraint child node so that downstream
+//! tooling (LSP completion, validators) can offer per-key value pickers.
 
 use std::collections::HashMap;
 
@@ -13,6 +18,9 @@ use kasane_core::plugin::{
 };
 use kasane_core::state::DirtyFlags;
 use serde::{Deserialize, Serialize};
+
+mod kdl_parse;
+pub mod schema;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct PluginManifest {
@@ -84,19 +92,57 @@ pub struct ViewSection {
     pub deps: Vec<String>,
 }
 
+/// Default value for a typed plugin setting. Mirrors the four
+/// `SettingValue` runtime variants but lives in the manifest layer
+/// without a dependency on the `toml` crate.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(untagged)]
+pub enum SettingDefault {
+    Bool(bool),
+    Integer(i64),
+    Float(f64),
+    Str(String),
+}
+
+impl SettingDefault {
+    pub fn type_name(&self) -> &'static str {
+        match self {
+            SettingDefault::Bool(_) => "bool",
+            SettingDefault::Integer(_) => "integer",
+            SettingDefault::Float(_) => "float",
+            SettingDefault::Str(_) => "string",
+        }
+    }
+
+    pub fn to_setting_value(&self) -> SettingValue {
+        match self {
+            SettingDefault::Bool(b) => SettingValue::Bool(*b),
+            SettingDefault::Integer(n) => SettingValue::Integer(*n),
+            SettingDefault::Float(f) => SettingValue::Float(*f),
+            SettingDefault::Str(s) => SettingValue::Str(CompactString::new(s)),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 pub struct SettingSchema {
     #[serde(rename = "type")]
     pub setting_type: String,
-    pub default: toml::Value,
+    pub default: SettingDefault,
     #[serde(default)]
     pub description: Option<String>,
+    /// Optional whitelist of legal values. Each variant is the
+    /// stringified form of the value (so for integer or bool settings
+    /// the parser converts as needed). LSP completion + diagnostics
+    /// can use this directly.
+    #[serde(default)]
+    pub enum_values: Vec<String>,
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum ManifestError {
-    #[error("TOML parse error: {0}")]
-    TomlParse(#[from] toml::de::Error),
+    #[error("KDL parse error: {0}")]
+    KdlParse(String),
 
     #[error("ABI version mismatch: manifest declares {manifest}, host is {host}")]
     AbiMismatch { manifest: String, host: String },
@@ -131,12 +177,13 @@ pub enum ManifestError {
     Multiple(Vec<ManifestError>),
 }
 
-pub const CURRENT_MANIFEST_VERSION: u32 = 2;
+pub const CURRENT_MANIFEST_VERSION: u32 = 3;
 pub const HOST_ABI_VERSION: &str = "6.4.0";
 
 impl PluginManifest {
-    pub fn parse(toml_str: &str) -> Result<Self, ManifestError> {
-        Ok(toml::from_str(toml_str)?)
+    /// Parse a `kasane-plugin.kdl` manifest.
+    pub fn parse(kdl_str: &str) -> Result<Self, ManifestError> {
+        kdl_parse::parse_manifest(kdl_str)
     }
 
     pub fn validate(&self) -> Result<(), ManifestError> {
@@ -247,10 +294,10 @@ impl PluginManifest {
                 continue;
             }
             let type_ok = match schema.setting_type.as_str() {
-                "bool" => schema.default.is_bool(),
-                "integer" => schema.default.is_integer(),
-                "float" => schema.default.is_float(),
-                "string" => schema.default.is_str(),
+                "bool" => matches!(schema.default, SettingDefault::Bool(_)),
+                "integer" => matches!(schema.default, SettingDefault::Integer(_)),
+                "float" => matches!(schema.default, SettingDefault::Float(_)),
+                "string" => matches!(schema.default, SettingDefault::Str(_)),
                 _ => false,
             };
             if !type_ok {
@@ -305,10 +352,7 @@ impl PluginManifest {
     pub fn resolve_setting_defaults(&self) -> HashMap<String, SettingValue> {
         self.settings
             .iter()
-            .filter_map(|(key, schema)| {
-                toml_value_to_setting(&schema.setting_type, &schema.default)
-                    .map(|v| (key.clone(), v))
-            })
+            .map(|(key, schema)| (key.clone(), schema.default.to_setting_value()))
             .collect()
     }
 
@@ -421,18 +465,6 @@ pub fn handler_flag_bit(name: &str) -> Option<u32> {
     }
 }
 
-fn toml_value_to_setting(setting_type: &str, value: &toml::Value) -> Option<SettingValue> {
-    match setting_type {
-        "bool" => value.as_bool().map(SettingValue::Bool),
-        "integer" => value.as_integer().map(SettingValue::Integer),
-        "float" => value.as_float().map(SettingValue::Float),
-        "string" => value
-            .as_str()
-            .map(|s| SettingValue::Str(CompactString::new(s))),
-        _ => None,
-    }
-}
-
 fn setting_type_matches(expected_type: &str, value: &SettingValue) -> bool {
     matches!(
         (expected_type, value),
@@ -473,9 +505,7 @@ mod tests {
     use super::*;
 
     const MINIMAL_MANIFEST: &str = r#"
-[plugin]
-id = "test_plugin"
-abi_version = "6.4.0"
+plugin "test_plugin" abi_version="6.4.0"
 "#;
 
     #[test]
@@ -487,26 +517,102 @@ abi_version = "6.4.0"
 
     #[test]
     fn validate_accumulates_multiple_errors() {
-        let toml = r#"
-[plugin]
-id = "test"
-abi_version = "6.4.0"
+        let kdl = r#"
+plugin "test" abi_version="6.4.0"
 
-[capabilities]
-wasi = ["teleportation"]
+capabilities {
+    wasi "teleportation"
+}
 
-[handlers]
-flags = ["time-travel"]
+handlers {
+    flags "time-travel"
+}
 
-[view]
-deps = ["magic-data"]
+view {
+    deps "magic-data"
+}
 "#;
 
-        let manifest = PluginManifest::parse(toml).unwrap();
+        let manifest = PluginManifest::parse(kdl).unwrap();
         let err = manifest.validate().unwrap_err();
         match err {
             ManifestError::Multiple(errors) => assert_eq!(errors.len(), 3),
             _ => panic!("expected multiple validation errors, got: {err}"),
         }
+    }
+
+    #[test]
+    fn parse_full_manifest_with_settings() {
+        let kdl = r#"
+manifest_version 3
+
+plugin "demo" abi_version="3.0.0"
+
+capabilities {
+    wasi "filesystem" "process"
+    env_vars "RUST_LOG"
+}
+
+authorities {
+    host "dynamic-surface"
+}
+
+handlers {
+    flags "annotator" "input-handler"
+    publish_topics "demo.events"
+}
+
+view {
+    deps "buffer-content" "options"
+}
+
+settings {
+    placement type="string" default="split-vertical" description="Surface placement" {
+        enum "split-vertical" "split-horizontal" "tab" "float"
+    }
+    enabled type="bool" default=#true
+    width type="integer" default=80
+    threshold type="float" default=0.75
+}
+"#;
+        let m = PluginManifest::parse(kdl).unwrap();
+        assert_eq!(m.manifest_version, Some(3));
+        assert_eq!(m.plugin.id, "demo");
+        assert_eq!(m.capabilities.wasi, vec!["filesystem", "process"]);
+        assert_eq!(m.capabilities.env_vars, vec!["RUST_LOG"]);
+        assert_eq!(m.authorities.host, vec!["dynamic-surface"]);
+        assert_eq!(m.handlers.publish_topics, vec!["demo.events"]);
+        assert_eq!(m.view.deps, vec!["buffer-content", "options"]);
+
+        let placement = m.settings.get("placement").unwrap();
+        assert_eq!(placement.setting_type, "string");
+        assert!(matches!(&placement.default, SettingDefault::Str(s) if s == "split-vertical"));
+        assert_eq!(placement.enum_values.len(), 4);
+        assert_eq!(
+            placement.description.as_deref(),
+            Some("Surface placement")
+        );
+
+        let enabled = m.settings.get("enabled").unwrap();
+        assert!(matches!(enabled.default, SettingDefault::Bool(true)));
+
+        let width = m.settings.get("width").unwrap();
+        assert!(matches!(width.default, SettingDefault::Integer(80)));
+
+        let threshold = m.settings.get("threshold").unwrap();
+        match threshold.default {
+            SettingDefault::Float(f) => assert!((f - 0.75).abs() < 1e-9),
+            _ => panic!("expected float default"),
+        }
+
+        let resolved = m.resolve_setting_defaults();
+        assert!(resolved.contains_key("placement"));
+        assert!(resolved.contains_key("enabled"));
+    }
+
+    #[test]
+    fn parse_rejects_unknown_top_level() {
+        let kdl = "garbage \"foo\"\n";
+        assert!(PluginManifest::parse(kdl).is_err());
     }
 }

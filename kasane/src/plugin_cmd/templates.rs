@@ -56,8 +56,8 @@ lto = true
     )
 }
 
-/// Generate a kasane-plugin.toml for a new plugin project.
-pub fn plugin_manifest_toml(name: &str, template: PluginTemplate) -> String {
+/// Generate a kasane-plugin.kdl for a new plugin project.
+pub fn plugin_manifest_kdl(name: &str, template: PluginTemplate) -> String {
     let id = plugin_id_from_name(name);
     let (handlers, view_deps, wasi_capabilities) = match template {
         PluginTemplate::Hello => (&["contributor"][..], &[][..], &[][..]),
@@ -81,37 +81,36 @@ pub fn plugin_manifest_toml(name: &str, template: PluginTemplate) -> String {
     };
 
     let mut out = format!(
-        r#"[plugin]
-id = "{id}"
-abi_version = "{HOST_ABI_VERSION}"
-"#
+        "plugin \"{id}\" abi_version=\"{HOST_ABI_VERSION}\"\n"
     );
 
-    if !wasi_capabilities.is_empty() {
-        let values = wasi_capabilities
+    let join_strings = |values: &[&str]| -> String {
+        values
             .iter()
-            .map(|value| format!(r#""{value}""#))
+            .map(|v| format!("\"{v}\""))
             .collect::<Vec<_>>()
-            .join(", ");
-        out.push_str(&format!("\n[capabilities]\nwasi = [{values}]\n"));
+            .join(" ")
+    };
+
+    if !wasi_capabilities.is_empty() {
+        out.push_str(&format!(
+            "\ncapabilities {{\n    wasi {}\n}}\n",
+            join_strings(wasi_capabilities)
+        ));
     }
 
     if !handlers.is_empty() {
-        let values = handlers
-            .iter()
-            .map(|value| format!(r#""{value}""#))
-            .collect::<Vec<_>>()
-            .join(", ");
-        out.push_str(&format!("\n[handlers]\nflags = [{values}]\n"));
+        out.push_str(&format!(
+            "\nhandlers {{\n    flags {}\n}}\n",
+            join_strings(handlers)
+        ));
     }
 
     if !view_deps.is_empty() {
-        let values = view_deps
-            .iter()
-            .map(|value| format!(r#""{value}""#))
-            .collect::<Vec<_>>()
-            .join(", ");
-        out.push_str(&format!("\n[view]\ndeps = [{values}]\n"));
+        out.push_str(&format!(
+            "\nview {{\n    deps {}\n}}\n",
+            join_strings(view_deps)
+        ));
     }
 
     out
@@ -134,7 +133,7 @@ pub fn lib_rs(name: &str, template: PluginTemplate) -> String {
 fn hello_template(id: &str) -> String {
     format!(
         r#"kasane_plugin_sdk::define_plugin! {{
-    manifest: "kasane-plugin.toml",
+    manifest: "kasane-plugin.kdl",
     slots {{
         STATUS_RIGHT => plain(" Hello from {id}! "),
     }},
@@ -147,7 +146,7 @@ fn hello_template(id: &str) -> String {
 fn contribution_template(_id: &str) -> String {
     format!(
         r#"kasane_plugin_sdk::define_plugin! {{
-    manifest: "kasane-plugin.toml",
+    manifest: "kasane-plugin.kdl",
 
     state {{
         #[bind(host_state::get_cursor_count(), on: dirty::BUFFER)]
@@ -170,7 +169,7 @@ fn contribution_template(_id: &str) -> String {
 fn annotation_template(_id: &str) -> String {
     format!(
         r#"kasane_plugin_sdk::define_plugin! {{
-    manifest: "kasane-plugin.toml",
+    manifest: "kasane-plugin.kdl",
 
     state {{
         #[bind(host_state::get_cursor_line(), on: dirty::BUFFER)]
@@ -192,7 +191,7 @@ fn annotation_template(_id: &str) -> String {
 fn transform_template(_id: &str) -> String {
     format!(
         r#"kasane_plugin_sdk::define_plugin! {{
-    manifest: "kasane-plugin.toml",
+    manifest: "kasane-plugin.kdl",
 
     state {{
         #[bind(host_state::get_cursor_mode(), on: dirty::STATUS)]
@@ -229,7 +228,7 @@ fn transform_template(_id: &str) -> String {
 fn overlay_template(_id: &str) -> String {
     format!(
         r#"kasane_plugin_sdk::define_plugin! {{
-    manifest: "kasane-plugin.toml",
+    manifest: "kasane-plugin.kdl",
 
     state {{
         open: bool = false,
@@ -301,7 +300,7 @@ fn overlay_template(_id: &str) -> String {
 fn process_template(_id: &str) -> String {
     format!(
         r#"kasane_plugin_sdk::define_plugin! {{
-    manifest: "kasane-plugin.toml",
+    manifest: "kasane-plugin.kdl",
 
     state {{
         active: bool = false,
@@ -438,10 +437,10 @@ mod tests {
         );
         fs::write(project_dir.join("Cargo.toml"), manifest).expect("Cargo.toml should be written");
         fs::write(
-            project_dir.join("kasane-plugin.toml"),
-            plugin_manifest_toml(name, template),
+            project_dir.join("kasane-plugin.kdl"),
+            plugin_manifest_kdl(name, template),
         )
-        .expect("kasane-plugin.toml should be written");
+        .expect("kasane-plugin.kdl should be written");
         fs::write(src_dir.join("lib.rs"), lib_rs(name, template))
             .expect("lib.rs should be written");
 
@@ -490,12 +489,12 @@ mod tests {
     }
 
     #[test]
-    fn test_plugin_manifest_toml_contents() {
-        let manifest = plugin_manifest_toml("my-widget", PluginTemplate::Process);
-        assert!(manifest.contains("id = \"my_widget\""));
-        assert!(manifest.contains(&format!("abi_version = \"{HOST_ABI_VERSION}\"")));
-        assert!(manifest.contains("flags = [\"overlay\", \"input-handler\", \"io-handler\"]"));
-        assert!(manifest.contains("wasi = [\"process\"]"));
+    fn test_plugin_manifest_kdl_contents() {
+        let manifest = plugin_manifest_kdl("my-widget", PluginTemplate::Process);
+        assert!(manifest.contains("plugin \"my_widget\""));
+        assert!(manifest.contains(&format!("abi_version=\"{HOST_ABI_VERSION}\"")));
+        assert!(manifest.contains("flags \"overlay\" \"input-handler\" \"io-handler\""));
+        assert!(manifest.contains("wasi \"process\""));
     }
 
     #[test]

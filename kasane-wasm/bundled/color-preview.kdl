@@ -1,0 +1,9 @@
+plugin "color_preview" abi_version="3.0.0"
+
+handlers {
+    flags "overlay" "input-handler" "annotator"
+}
+
+view {
+    deps "buffer-content" "buffer-cursor"
+}

@@ -1,0 +1,22 @@
+[package]
+name = "kasane-kdl-lsp"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Language server for kasane.kdl plugin configuration"
+
+[[bin]]
+name = "kasane-kdl-lsp"
+path = "src/main.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+kasane-plugin-package = { workspace = true }
+kdl = { workspace = true }
+lsp-server = "0.7"
+lsp-types = "0.95"
+serde = { workspace = true }
+serde_json = { workspace = true }

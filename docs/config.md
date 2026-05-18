@@ -62,7 +62,7 @@ scroll {
 
 ## `settings`
 
-Per-plugin typed settings. Each plugin declares its settings schema in its `kasane-plugin.toml` manifest (type, default, description). You can override defaults here.
+Per-plugin typed settings. Each plugin declares its settings schema in its `kasane-plugin.kdl` manifest (type, default, description). You can override defaults here.
 
 ```kdl
 settings {

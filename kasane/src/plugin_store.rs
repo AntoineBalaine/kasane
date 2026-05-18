@@ -219,12 +219,11 @@ mod tests {
     fn build_test_package(path: &Path) {
         let manifest = PluginManifest::parse(
             r#"
-[plugin]
-id = "demo_plugin"
-abi_version = "6.4.0"
+plugin "demo_plugin" abi_version="6.4.0"
 
-[handlers]
-flags = ["contributor"]
+handlers {
+    flags "contributor"
+}
 "#,
         )
         .unwrap();
@@ -297,12 +296,11 @@ flags = ["contributor"]
         // Change package identity so the second artifact gets a different digest.
         let manifest = PluginManifest::parse(
             r#"
-[plugin]
-id = "demo_plugin_b"
-abi_version = "6.4.0"
+plugin "demo_plugin_b" abi_version="6.4.0"
 
-[handlers]
-flags = ["contributor"]
+handlers {
+    flags "contributor"
+}
 "#,
         )
         .unwrap();
@@ -380,12 +378,11 @@ flags = ["contributor"]
 
         let manifest = PluginManifest::parse(
             r#"
-[plugin]
-id = "demo_plugin_b"
-abi_version = "6.4.0"
+plugin "demo_plugin_b" abi_version="6.4.0"
 
-[handlers]
-flags = ["contributor"]
+handlers {
+    flags "contributor"
+}
 "#,
         )
         .unwrap();

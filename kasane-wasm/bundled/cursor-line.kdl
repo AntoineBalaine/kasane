@@ -1,0 +1,9 @@
+plugin "cursor_line" abi_version="3.0.0"
+
+handlers {
+    flags "annotator"
+}
+
+view {
+    deps "buffer-content" "buffer-cursor"
+}

@@ -61,12 +61,12 @@ fn watch_and_rebuild(project_dir: &str, src_dir: &std::path::Path, release: bool
         .watch(src_dir, RecursiveMode::Recursive)
         .with_context(|| format!("failed to watch {}", src_dir.display()))?;
 
-    // Also watch Cargo.toml and kasane-plugin.toml
+    // Also watch Cargo.toml and kasane-plugin.kdl
     let cargo_toml = std::path::Path::new(project_dir).join("Cargo.toml");
     if cargo_toml.exists() {
         watcher.watch(&cargo_toml, RecursiveMode::NonRecursive).ok();
     }
-    let plugin_manifest = std::path::Path::new(project_dir).join("kasane-plugin.toml");
+    let plugin_manifest = std::path::Path::new(project_dir).join("kasane-plugin.kdl");
     if plugin_manifest.exists() {
         watcher
             .watch(&plugin_manifest, RecursiveMode::NonRecursive)

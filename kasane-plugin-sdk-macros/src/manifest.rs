@@ -2,57 +2,135 @@
 // Compile-time manifest types (subset of kasane-wasm's PluginManifest)
 // ---------------------------------------------------------------------------
 
-use serde::Deserialize;
+use kdl::{KdlDocument, KdlNode};
 
 /// Manifest schema for compile-time validation in `define_plugin!`.
-#[derive(Debug, Deserialize)]
+/// Built from the on-disk KDL manifest at proc-macro time.
+#[derive(Debug, Default)]
 pub(crate) struct CompileTimeManifest {
-    #[serde(default)]
-    #[allow(dead_code)]
-    pub(crate) manifest_version: Option<u32>,
     pub(crate) plugin: ManifestPlugin,
-    #[serde(default)]
     pub(crate) capabilities: ManifestCapabilities,
-    #[serde(default)]
     pub(crate) authorities: ManifestAuthorities,
-    #[serde(default)]
     pub(crate) handlers: ManifestHandlers,
-    #[serde(default)]
     pub(crate) view: ManifestView,
-    #[serde(default)]
-    #[allow(dead_code)]
-    pub(crate) settings: std::collections::HashMap<String, toml::Value>,
+    /// Settings declared in the manifest, key → type string.
+    pub(crate) settings: std::collections::HashMap<String, String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default)]
 pub(crate) struct ManifestPlugin {
     pub(crate) id: String,
-    #[allow(dead_code)]
-    pub(crate) abi_version: String,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default)]
 pub(crate) struct ManifestCapabilities {
-    #[serde(default)]
     pub(crate) wasi: Vec<String>,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default)]
 pub(crate) struct ManifestAuthorities {
-    #[serde(default)]
     pub(crate) host: Vec<String>,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default)]
 pub(crate) struct ManifestHandlers {
-    #[serde(default)]
     pub(crate) flags: Vec<String>,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default)]
 pub(crate) struct ManifestView {
-    #[serde(default)]
     pub(crate) deps: Vec<String>,
+}
+
+/// Lightweight KDL → CompileTimeManifest decoder. The proc macro only
+/// needs the subset of fields that drive code generation; everything
+/// else (settings.default, descriptions, enum constraints) is parsed
+/// by kasane-plugin-package at runtime/build-package time.
+fn parse_manifest_kdl(input: &str) -> Result<CompileTimeManifest, String> {
+    let doc: KdlDocument = KdlDocument::parse(input).map_err(|e| format!("{e}"))?;
+    let mut out = CompileTimeManifest::default();
+
+    fn collect_strings(node: &KdlNode) -> Vec<String> {
+        node.entries()
+            .iter()
+            .filter(|e| e.name().is_none())
+            .filter_map(|e| e.value().as_string().map(|s| s.to_string()))
+            .collect()
+    }
+
+    for node in doc.nodes() {
+        match node.name().value() {
+            "manifest_version" => { /* ignored at macro time */ }
+            "plugin" => {
+                // First positional or id="…" property gives the id.
+                for entry in node.entries() {
+                    let is_id = entry.name().map(|n| n.value() == "id").unwrap_or(true);
+                    if is_id {
+                        if let Some(s) = entry.value().as_string() {
+                            out.plugin.id = s.to_string();
+                            break;
+                        }
+                    }
+                }
+            }
+            "capabilities" => {
+                if let Some(children) = node.children() {
+                    for c in children.nodes() {
+                        if c.name().value() == "wasi" {
+                            out.capabilities.wasi = collect_strings(c);
+                        }
+                    }
+                }
+            }
+            "authorities" => {
+                if let Some(children) = node.children() {
+                    for c in children.nodes() {
+                        if c.name().value() == "host" {
+                            out.authorities.host = collect_strings(c);
+                        }
+                    }
+                }
+            }
+            "handlers" => {
+                if let Some(children) = node.children() {
+                    for c in children.nodes() {
+                        if c.name().value() == "flags" {
+                            out.handlers.flags = collect_strings(c);
+                        }
+                    }
+                }
+            }
+            "view" => {
+                if let Some(children) = node.children() {
+                    for c in children.nodes() {
+                        if c.name().value() == "deps" {
+                            out.view.deps = collect_strings(c);
+                        }
+                    }
+                }
+            }
+            "settings" => {
+                if let Some(children) = node.children() {
+                    for setting in children.nodes() {
+                        let key = setting.name().value().to_string();
+                        for entry in setting.entries() {
+                            if entry.name().map(|n| n.value() == "type").unwrap_or(false) {
+                                if let Some(t) = entry.value().as_string() {
+                                    out.settings.insert(key.clone(), t.to_string());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    if out.plugin.id.is_empty() {
+        return Err("manifest is missing `plugin` id".into());
+    }
+    Ok(out)
 }
 
 /// Map WASI capability name to the WIT enum variant path for codegen.
@@ -152,17 +230,17 @@ pub(crate) fn parse_manifest_at_compile_time(path_lit: &syn::LitStr) -> syn::Res
     })?;
     let full_path = std::path::Path::new(&manifest_dir).join(&rel_path);
 
-    let toml_str = std::fs::read_to_string(&full_path).map_err(|e| {
+    let kdl_str = std::fs::read_to_string(&full_path).map_err(|e| {
         syn::Error::new(
             path_lit.span(),
             format!("failed to read manifest at {}: {e}", full_path.display()),
         )
     })?;
 
-    let manifest: CompileTimeManifest = toml::from_str(&toml_str).map_err(|e| {
+    let manifest: CompileTimeManifest = parse_manifest_kdl(&kdl_str).map_err(|e| {
         syn::Error::new(
             path_lit.span(),
-            format!("failed to parse manifest TOML: {e}"),
+            format!("failed to parse manifest KDL: {e}"),
         )
     })?;
 
@@ -222,17 +300,8 @@ pub(crate) fn parse_manifest_at_compile_time(path_lit: &syn::LitStr) -> syn::Res
         Some(mask)
     };
 
-    // Extract settings schema (key → type string)
-    let mut settings_schema = std::collections::HashMap::new();
-    for (key, value) in &manifest.settings {
-        if let Some(table) = value.as_table() {
-            if let Some(type_val) = table.get("type") {
-                if let Some(type_str) = type_val.as_str() {
-                    settings_schema.insert(key.clone(), type_str.to_string());
-                }
-            }
-        }
-    }
+    // Settings schema is already (key → type-string) at parse time.
+    let settings_schema = manifest.settings.clone();
 
     Ok(ManifestDef {
         id: manifest.plugin.id,

@@ -55,7 +55,7 @@ fn load_fixture_manifest(name: &str) -> crate::manifest::PluginManifest {
 fn load_cursor_line_with_manifest() -> crate::WasmPlugin {
     let loader = WasmPluginLoader::new().expect("failed to create loader");
     let bytes = crate::load_wasm_fixture("cursor-line.wasm").expect("failed to load fixture");
-    let manifest = load_fixture_manifest("cursor-line.toml");
+    let manifest = load_fixture_manifest("cursor-line.kdl");
     loader
         .load_with_manifest(&bytes, &manifest, &crate::WasiCapabilityConfig::default())
         .map_err(|(_, e)| e)
@@ -137,15 +137,14 @@ fn manifest_wasm_id_mismatch_detected() {
     let loader = WasmPluginLoader::new().expect("failed to create loader");
     let bytes = crate::load_wasm_fixture("cursor-line.wasm").expect("failed to load fixture");
     // Use a manifest with a different plugin ID
-    let toml = r#"
-[plugin]
-id = "wrong_id"
-abi_version = "6.4.0"
+    let kdl = r#"
+plugin "wrong_id" abi_version="6.4.0"
 
-[handlers]
-flags = ["annotator"]
+handlers {
+    flags "annotator"
+}
 "#;
-    let manifest = crate::manifest::PluginManifest::parse(toml).unwrap();
+    let manifest = crate::manifest::PluginManifest::parse(kdl).unwrap();
     let result =
         loader.load_with_manifest(&bytes, &manifest, &crate::WasiCapabilityConfig::default());
     let err_msg = match result {
@@ -179,7 +178,7 @@ fn second_loader_hits_cache() {
 fn factory_create_hits_cache() {
     let tmp = tempfile::tempdir().unwrap();
     let bytes = crate::load_wasm_fixture("cursor-line.wasm").unwrap();
-    let manifest = load_fixture_manifest("cursor-line.toml");
+    let manifest = load_fixture_manifest("cursor-line.kdl");
     let wasi = crate::WasiCapabilityConfig::default();
 
     // Simulate collect path: load with manifest (populates cache)

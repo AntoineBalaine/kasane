@@ -407,8 +407,8 @@ impl WasmPluginLoader {
 const BUNDLED_CURSOR_LINE: &[u8] = include_bytes!("../bundled/cursor-line.wasm");
 const BUNDLED_COLOR_PREVIEW: &[u8] = include_bytes!("../bundled/color-preview.wasm");
 
-const BUNDLED_CURSOR_LINE_MANIFEST: &str = include_str!("../bundled/cursor-line.toml");
-const BUNDLED_COLOR_PREVIEW_MANIFEST: &str = include_str!("../bundled/color-preview.toml");
+const BUNDLED_CURSOR_LINE_MANIFEST: &str = include_str!("../bundled/cursor-line.kdl");
+const BUNDLED_COLOR_PREVIEW_MANIFEST: &str = include_str!("../bundled/color-preview.kdl");
 
 struct BundledPluginSpec {
     name: &'static str,

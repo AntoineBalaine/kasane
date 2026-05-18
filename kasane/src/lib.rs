@@ -466,12 +466,12 @@ mod tests {
 
         fn store_fixture(&self, fixture_name: &str) -> StoredArtifact {
             let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../kasane-wasm/fixtures");
-            let manifest_path = fixtures.join(Path::new(fixture_name).with_extension("toml"));
+            let manifest_path = fixtures.join(Path::new(fixture_name).with_extension("kdl"));
             let component_path = fixtures.join(fixture_name);
-            let manifest_toml =
+            let manifest_kdl =
                 fs::read_to_string(&manifest_path).expect("failed to read fixture manifest");
             let manifest =
-                PluginManifest::parse(&manifest_toml).expect("failed to parse fixture manifest");
+                PluginManifest::parse(&manifest_kdl).expect("failed to parse fixture manifest");
             let component = fs::read(&component_path).expect("failed to read fixture component");
             let package_name = Path::new(fixture_name)
                 .file_stem()

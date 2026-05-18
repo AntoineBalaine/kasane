@@ -381,7 +381,7 @@ Publish and subscribe to topics from WASM plugins using `channel::serialize()` /
 ```rust
 kasane_plugin_sdk::define_plugin! {
     id: "cursor_pub",
-    manifest: "kasane-plugin.toml",  // publish_topics = ["cursor.line"]
+    manifest: "kasane-plugin.kdl",  // publish_topics = ["cursor.line"]
 
     state {
         #[bind(host_state::get_cursor_line(), on: dirty::BUFFER)]
@@ -405,7 +405,7 @@ kasane_plugin_sdk::define_plugin! {
 ```rust
 kasane_plugin_sdk::define_plugin! {
     id: "cursor_consumer",
-    manifest: "kasane-plugin.toml",  // subscribe_topics = ["cursor.line"]
+    manifest: "kasane-plugin.kdl",  // subscribe_topics = ["cursor.line"]
 
     state {
         last_line: i32 = 0,

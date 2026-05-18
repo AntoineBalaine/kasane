@@ -459,22 +459,23 @@ mod tests {
     fn manifest() -> PluginManifest {
         PluginManifest::parse(
             r#"
-[plugin]
-id = "demo_plugin"
-abi_version = "6.4.0"
+plugin "demo_plugin" abi_version="6.4.0"
 
-[capabilities]
-wasi = ["filesystem", "process"]
+capabilities {
+    wasi "filesystem" "process"
+}
 
-[handlers]
-flags = ["overlay", "input-handler"]
+handlers {
+    flags "overlay" "input-handler"
+}
 
-[view]
-deps = ["buffer-content", "buffer-cursor"]
+view {
+    deps "buffer-content" "buffer-cursor"
+}
 
-[settings.enabled]
-type = "bool"
-default = true
+settings {
+    enabled type="bool" default=#true
+}
 "#,
         )
         .unwrap()

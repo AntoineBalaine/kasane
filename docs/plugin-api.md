@@ -874,7 +874,7 @@ Plugins can observe session state and control session switching:
 
 See [ADR-023](./decisions/adr-023-session-management-boundaries-mechanism-policy-split.md) for the boundary rationale and decision record.
 
-WASM plugins are sandboxed by default. The host constructs the WASI context from the plugin manifest (`kasane-plugin.toml` → `[capabilities].wasi`) **before** instantiating the WASM component — plugins never participate in their own permission decisions. Without a manifest capability declaration, access to host resources such as file system and network is unavailable. The host functions available to WASM plugins are limited to the two WIT interfaces: `host-state` (state reading) and `element-builder` (element construction). Per Phase P ([ADR-019](./decisions/adr-019-plugin-io-infrastructure-hybrid-model.md)), `preopened_dir` / `env` are unlocked based on manifest capability declarations (P-1), and process execution is provided via host mediation (`Command::SpawnProcess` + `IoEvent`) (P-2). Process execution requires declaring `process` in the manifest's `[capabilities].wasi`, which can be denied via `deny_capabilities` in `kasane.kdl`.
+WASM plugins are sandboxed by default. The host constructs the WASI context from the plugin manifest (`kasane-plugin.kdl` → `[capabilities].wasi`) **before** instantiating the WASM component — plugins never participate in their own permission decisions. Without a manifest capability declaration, access to host resources such as file system and network is unavailable. The host functions available to WASM plugins are limited to the two WIT interfaces: `host-state` (state reading) and `element-builder` (element construction). Per Phase P ([ADR-019](./decisions/adr-019-plugin-io-infrastructure-hybrid-model.md)), `preopened_dir` / `env` are unlocked based on manifest capability declarations (P-1), and process execution is provided via host mediation (`Command::SpawnProcess` + `IoEvent`) (P-2). Process execution requires declaring `process` in the manifest's `[capabilities].wasi`, which can be denied via `deny_capabilities` in `kasane.kdl`.
 
 ## 4. Capabilities and Caching
 
@@ -899,7 +899,7 @@ WASM plugins are sandboxed by default. The host constructs the WASI context from
 | `IO_HANDLER` | `on_io_event_effects()` |
 | `DISPLAY_TRANSFORM` | `display_directives()` |
 
-For native plugins the default is `all()`. For WASM plugins, the authoritative source is the plugin manifest (`kasane-plugin.toml` → `[handlers].flags`); the WASM adapter receives pre-computed flags from the manifest without querying guest code.
+For native plugins the default is `all()`. For WASM plugins, the authoritative source is the plugin manifest (`kasane-plugin.kdl` → `[handlers].flags`); the WASM adapter receives pre-computed flags from the manifest without querying guest code.
 
 `PANE_LIFECYCLE`, `PANE_RENDERER`, `WORKSPACE_OBSERVER`, and `DISPLAY_TRANSFORM` are currently native-only, but `SURFACE_PROVIDER` has also been introduced on the WIT side as hosted surface descriptors / `render-surface`. It is not assumed that the same trait signatures will be directly mapped to WIT.
 
@@ -1295,10 +1295,11 @@ r.subscribe_typed::<u32>("cursor.line", |state, value| {
 
 **WASM:** Declare topics in the manifest and implement the WIT exports:
 
-```toml
-[handlers]
-publish_topics = ["cursor.line"]
-subscribe_topics = ["theme.changed"]
+```kdl
+handlers {
+    publish_topics "cursor.line"
+    subscribe_topics "theme.changed"
+}
 ```
 
 ```rust
@@ -1331,10 +1332,11 @@ r.on_extension::<(), Vec<StatusItem>>(
 
 **WASM:** Declare in the manifest and implement the WIT export:
 
-```toml
-[handlers]
-extensions_defined = ["myplugin.status-items"]
-extensions_consumed = ["other.ext"]
+```kdl
+handlers {
+    extensions_defined "myplugin.status-items"
+    extensions_consumed "other.ext"
+}
 ```
 
 ```rust

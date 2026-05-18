@@ -71,7 +71,7 @@ impl Drop for TempPackageDir {
 fn load_package_file_loads_fixture_package() {
     let temp = TempPackageDir::new();
     let package_path =
-        temp.write_fixture_package_as("cursor-line.toml", "cursor-line.wasm", "cursor-line.kpk");
+        temp.write_fixture_package_as("cursor-line.kdl", "cursor-line.wasm", "cursor-line.kpk");
     let loader = WasmPluginLoader::new().unwrap();
 
     let plugin = loader
@@ -85,7 +85,7 @@ fn load_package_file_loads_fixture_package() {
 fn load_package_file_loads_nested_fixture_package() {
     let temp = TempPackageDir::new();
     let package_path = temp.write_fixture_package_as(
-        "color-preview.toml",
+        "color-preview.kdl",
         "color-preview.wasm",
         "nested/color-preview.kpk",
     );
@@ -111,7 +111,7 @@ fn inspect_package_file_reports_invalid_package() {
 fn load_package_file_reports_instantiate_errors() {
     let temp = TempPackageDir::new();
     let path = temp.write_fixture_package_as(
-        "instantiate-trap.toml",
+        "instantiate-trap.kdl",
         "instantiate-trap.wasm",
         "instantiate-trap.kpk",
     );

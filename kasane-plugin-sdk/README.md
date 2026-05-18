@@ -48,7 +48,7 @@ due to the WIT 1.0.0 brush/style/inline-box redesign.
 
 Upgrading from SDK 0.4.x to 0.5.x requires:
 
-1. Updating `kasane-plugin.toml` to `abi_version = "1.0.0"`.
+1. Updating `kasane-plugin.kdl` to `abi_version = "1.0.0"`.
 2. Replacing `face`/`Face` with `style`/`Style` (struct fields and helper
    names: `default_face` → `default_style`, `face_fg` → `style_fg`,
    `face_bg` → `style_bg`, `face(fg, bg)` → `style_with(fg, bg)`,

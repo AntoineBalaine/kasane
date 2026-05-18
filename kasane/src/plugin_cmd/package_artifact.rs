@@ -140,10 +140,10 @@ impl CargoPackage {
 }
 
 fn load_plugin_manifest(project_path: &Path) -> Result<PluginManifest> {
-    let manifest_path = project_path.join("kasane-plugin.toml");
+    let manifest_path = project_path.join("kasane-plugin.kdl");
     if !manifest_path.exists() {
         bail!(
-            "no kasane-plugin.toml found in '{}'. Is this a plugin project?",
+            "no kasane-plugin.kdl found in '{}'. Is this a plugin project?",
             project_path.display()
         );
     }
@@ -192,9 +192,7 @@ mod tests {
                 component: b"\0asmcomponent".to_vec(),
                 manifest: PluginManifest::parse(
                     r#"
-[plugin]
-id = "demo_plugin"
-abi_version = "6.4.0"
+plugin "demo_plugin" abi_version="6.4.0"
 "#,
                 )
                 .unwrap(),

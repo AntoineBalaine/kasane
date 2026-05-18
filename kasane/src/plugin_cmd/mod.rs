@@ -10,6 +10,7 @@ mod new;
 pub(crate) mod package_artifact;
 pub(crate) mod resolve;
 mod rollback;
+mod schema;
 mod templates;
 
 use anyhow::Result;
@@ -43,5 +44,6 @@ pub fn execute(cmd: PluginSubcommand) -> Result<()> {
         ),
         PluginSubcommand::Unpin { plugin_id } => resolve::run_unpin(&plugin_id),
         PluginSubcommand::Update => resolve::run_update(),
+        PluginSubcommand::Schema { output } => schema::run(output.as_deref()),
     }
 }

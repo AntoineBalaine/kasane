@@ -271,7 +271,7 @@ fn build_color_grid(entry: &ColorEntry, color_idx: u8) -> ElementHandle {
 // ---------------------------------------------------------------------------
 
 kasane_plugin_sdk::define_plugin! {
-    manifest: "kasane-plugin.toml",
+    manifest: "kasane-plugin.kdl",
 
     state {
         color_lines: HashMap<usize, ColorLine> = HashMap::new(),

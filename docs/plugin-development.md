@@ -39,7 +39,7 @@ This creates a minimal plugin:
 
 ```rust
 kasane_plugin_sdk::define_plugin! {
-    manifest: "kasane-plugin.toml",
+    manifest: "kasane-plugin.kdl",
     slots {
         STATUS_RIGHT => plain(" Hello from my_hello! "),
     },
@@ -69,7 +69,7 @@ kasane plugin new my-overlay --template overlay            # Interactive overlay
 kasane plugin new my-runner --template process             # Process launcher template
 ```
 
-This generates a ready-to-build project with `Cargo.toml`, `kasane-plugin.toml`, `src/lib.rs`, and `.gitignore`. You also need the `wasm32-wasip2` target:
+This generates a ready-to-build project with `Cargo.toml`, `kasane-plugin.kdl`, `src/lib.rs`, and `.gitignore`. You also need the `wasm32-wasip2` target:
 
 ```bash
 rustup target add wasm32-wasip2
@@ -144,29 +144,38 @@ Common helpers like `plain()`, `colored()`, `is_ctrl()`, `status_badge()`, `hex(
 
 ### Plugin Manifest
 
-Every plugin project ships with a `kasane-plugin.toml` manifest file. The build step embeds that manifest into the generated `.kpk` package, and the host reads its static metadata **before** compiling or instantiating WASM — the plugin never participates in its own permission decisions.
+Every plugin project ships with a `kasane-plugin.kdl` manifest file. The build step embeds that manifest into the generated `.kpk` package, and the host reads its static metadata **before** compiling or instantiating WASM — the plugin never participates in its own permission decisions.
 
-```toml
-[plugin]
-id = "fuzzy_finder"
-abi_version = "1.0.0"
+```kdl
+plugin "fuzzy_finder" abi_version="3.0.0"
 
-[capabilities]
-wasi = ["process"]
+capabilities {
+    wasi "process"
+}
 
-[authorities]
-host = ["pty-process"]
+authorities {
+    host "pty-process"
+}
 
-[handlers]
-flags = ["overlay", "input-handler", "io-handler", "contributor"]
-transform_targets = ["kasane.buffer", "kasane.menu"]
-publish_topics = ["cursor.line"]
-subscribe_topics = ["theme.changed"]
-extensions_defined = ["myplugin.status-items"]
-extensions_consumed = ["other.ext"]
+handlers {
+    flags "overlay" "input-handler" "io-handler" "contributor"
+    transform_targets "kasane.buffer" "kasane.menu"
+    publish_topics "cursor.line"
+    subscribe_topics "theme.changed"
+    extensions_defined "myplugin.status-items"
+    extensions_consumed "other.ext"
+    actions "fuzzy.toggle" "fuzzy.refresh"
+}
 
-[view]
-deps = ["buffer-content", "buffer-cursor", "menu-structure", "menu-selection"]
+view {
+    deps "buffer-content" "buffer-cursor" "menu-structure" "menu-selection"
+}
+
+settings {
+    placement type="string" default="split-vertical" description="Initial pane placement" {
+        enum "split-vertical" "split-horizontal" "tab" "float" "dock-left" "dock-right" "dock-bottom"
+    }
+}
 ```
 
 | Section | Required | Default | Purpose |
@@ -199,7 +208,7 @@ In `define_plugin!`, use the `manifest:` section instead of `id:`, `capabilities
 
 ```rust
 kasane_plugin_sdk::define_plugin! {
-    manifest: "kasane-plugin.toml",
+    manifest: "kasane-plugin.kdl",
 
     state { /* ... */ },
     // ...
@@ -328,7 +337,7 @@ kasane plugin dev --release      # Same, but release builds
 
 `kasane plugin install` installs a `.kpk` package into the package store under `~/.local/share/kasane/plugins/` (or the path configured in `kasane.kdl`) and updates `plugins.lock`.
 
-`kasane plugin dev` does the same as `install`, then watches `src/`, `Cargo.toml`, and `kasane-plugin.toml` for changes and automatically rebuilds and reinstalls. By default it uses debug builds for faster iteration; add `--release` for optimized builds. A running Kasane instance picks up the updated plugin via the `.reload` sentinel file without restart.
+`kasane plugin dev` does the same as `install`, then watches `src/`, `Cargo.toml`, and `kasane-plugin.kdl` for changes and automatically rebuilds and reinstalls. By default it uses debug builds for faster iteration; add `--release` for optimized builds. A running Kasane instance picks up the updated plugin via the `.reload` sentinel file without restart.
 
 WASM plugin ABI note: current Kasane releases expect
 `kasane:plugin@6.4.0` (adds `get-display-cells-str` cluster-aware
@@ -352,7 +361,7 @@ for the per-handler tier mapping.
 If you are upgrading a plugin from `0.25.0`, the required changes are:
 
 1. Update the SDK crate to `kasane-plugin-sdk = "0.5"` and set
-   `abi_version = "1.0.0"` in `kasane-plugin.toml`.
+   `abi_version = "1.0.0"` in `kasane-plugin.kdl`.
 2. Rename `face`/`Face` to `style`/`Style` (struct fields, helper names,
    types). The SDK ships a `style_full(fg, bg, underline_color, attrs)`
    helper that decomposes the legacy `attributes::*` bitset into the new
@@ -451,7 +460,7 @@ for typed configuration.
 
 ```rust
 kasane_plugin_sdk::define_plugin! {
-    manifest: "kasane-plugin.toml",
+    manifest: "kasane-plugin.kdl",
 
     settings {
         enabled: bool = false,

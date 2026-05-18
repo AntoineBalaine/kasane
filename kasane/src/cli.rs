@@ -74,6 +74,9 @@ pub enum PluginSubcommand {
         plugin_id: String,
     },
     Update,
+    Schema {
+        output: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -375,6 +378,18 @@ fn parse_plugin_args<'a>(
                 .clone(),
         }),
         "update" => Ok(PluginSubcommand::Update),
+        "schema" => {
+            let mut output: Option<String> = None;
+            while let Some(flag) = iter.next() {
+                match flag.as_str() {
+                    "--output" | "-o" => {
+                        output = iter.next().cloned();
+                    }
+                    _ => {}
+                }
+            }
+            Ok(PluginSubcommand::Schema { output })
+        }
         other => Err(CliError::PluginUnknownSubcommand(other.to_string())),
     }
 }

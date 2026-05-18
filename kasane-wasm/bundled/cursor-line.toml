@@ -1,9 +1,0 @@
-[plugin]
-id = "cursor_line"
-abi_version = "6.4.0"
-
-[handlers]
-flags = ["annotator"]
-
-[view]
-deps = ["buffer-content", "buffer-cursor"]
