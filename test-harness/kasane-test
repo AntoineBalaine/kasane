@@ -1,0 +1,74 @@
+#!/bin/sh
+# kasane-test — driver for the kasane shell-level test harness.
+#
+# Iterates the test files passed as args, invokes littlecheck.py on
+# each, tracks pass/fail/skip counts. Exits 0 if all pass (or skip),
+# nonzero on any failure.
+#
+# Usage:
+#   kasane-test [-v|--verbose] <test-file>...
+
+# Use `set -u` only — NOT `set -e`. The loop below needs to keep going
+# after any single littlecheck call exits nonzero so we can aggregate
+# pass/fail/skip counts across all the test files.
+set -u
+
+verbose=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help)
+            cat <<'EOF'
+Usage: kasane-test [-v|--verbose] <test-file>...
+
+Runs each <test-file> via littlecheck and aggregates results.
+
+Tests should source $KASANE_TEST_HARNESS/lib.sh from their preamble.
+EOF
+            exit 0
+            ;;
+        -v|--verbose) verbose=1; shift ;;
+        --) shift; break ;;
+        -*) echo "kasane-test: unknown flag $1" >&2; exit 2 ;;
+        *) break ;;
+    esac
+done
+
+if [ $# -eq 0 ]; then
+    echo "kasane-test: no test files given" >&2
+    exit 2
+fi
+
+# Find the harness dir relative to this script (resolving symlinks).
+script=$(readlink -f "$0" 2>/dev/null || python3 -c "import os, sys; print(os.path.realpath(sys.argv[1]))" "$0")
+KASANE_TEST_HARNESS=$(dirname "$script")
+export KASANE_TEST_HARNESS
+
+pass=0
+fail=0
+skip=0
+failed_files=
+
+for file in "$@"; do
+    if [ $verbose -eq 1 ]; then
+        echo "running: $file"
+    fi
+    "$KASANE_TEST_HARNESS/littlecheck.py" "$file"
+    rc=$?
+    case $rc in
+        0)   pass=$((pass + 1)) ;;
+        125) skip=$((skip + 1)) ;;
+        *)
+            fail=$((fail + 1))
+            failed_files="$failed_files
+$file"
+            ;;
+    esac
+done
+
+echo
+echo "kasane-test: $pass passed, $fail failed, $skip skipped"
+if [ $fail -gt 0 ]; then
+    echo "failed tests:$failed_files"
+    exit 1
+fi
+exit 0
