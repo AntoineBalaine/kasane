@@ -250,15 +250,62 @@ impl SalsaViewSource<'_> {
         overlays.extend(info_overlays);
 
         let display_map = salsa_views::display_map_query(db, h.display_directives);
-        // SegmentMap construction for cursor positioning above content
-        // annotations is deferred — upstream's Salsa pipeline retired the
-        // `content_annotations` input that the perken-side computation
-        // depended on. The annotations are still collected inline by the
-        // legacy view path at `build_buffer_surface_concrete`, so the
-        // legacy cursor-positioning path remains correct for that flow.
-        // Revisit once a Salsa-friendly content-annotation source is
-        // available.
-        let segment_map = None;
+        // Build a SegmentMap so cursor positioning knows about the
+        // virtual rows that `segment_buffer` inserts for content
+        // annotations downstream. Without it, `buffer_line_to_screen_y`
+        // returns the pre-segmentation row while kak's cursor face is
+        // baked into the post-segmentation row, producing two visible
+        // cursors stacked vertically whenever the cursor sits below an
+        // inserted virtual row.
+        //
+        // Reinstated post-rebase. The original perken-side code read
+        // `h.content_annotations.annotations(db)` from a Salsa input
+        // that upstream retired; we now collect the same data inline
+        // via `registry.collect_content_annotations`, mirroring the
+        // pattern used by `build_buffer_surface_concrete` further
+        // down. The collect call is cheap when no plugin has the
+        // CONTENT_ANNOTATOR capability — it returns empty in O(slots).
+        let segment_map = {
+            use crate::display::ContentAnchor;
+            use crate::display::segment_map::SegmentMap;
+            let annotate_ctx = crate::plugin::AnnotateContext {
+                line_width: state.runtime.cols,
+                gutter_width: 0,
+                display_map: Some(std::sync::Arc::clone(&display_map)),
+                pane_surface_id: None,
+                pane_focused: true,
+                window_top: state.window_top(),
+            };
+            let content_annotations = registry
+                .collect_content_annotations(&AppView::new(state), &annotate_ctx);
+            if content_annotations.is_empty() {
+                None
+            } else {
+                let mut anchors: Vec<(usize, usize)> = content_annotations
+                    .iter()
+                    .map(|ann| {
+                        // InsertBefore(n) renders the virtual row BEFORE
+                        // display line n — anchor it AFTER n-1 for the
+                        // same screen-y effect. n==0 stays at 0 (the
+                        // SegmentMap treats it as a leading embedded
+                        // segment).
+                        let line = match &ann.anchor {
+                            ContentAnchor::InsertAfter(n) => *n,
+                            ContentAnchor::InsertBefore(n) => n.saturating_sub(1),
+                        };
+                        (line, 1usize)
+                    })
+                    .collect();
+                anchors.sort_by_key(|(line, _)| *line);
+                let display_line_count = state.observed.lines.len();
+                let viewport_height = state.available_height() as usize;
+                Some(std::sync::Arc::new(SegmentMap::build(
+                    display_line_count,
+                    &anchors,
+                    viewport_height,
+                )))
+            }
+        };
         view::ViewSections {
             base: base_el,
             overlays,
