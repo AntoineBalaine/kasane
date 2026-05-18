@@ -105,37 +105,71 @@ mod plugin {
             job_gen: u64 = 0,
             stdout_buf: Vec<u8> = Vec::new(),
             in_flight_for: u32 = 0,
+
+            // Tier-1 observer to tier-2 spawner split (ADR-044). The
+            // `on_state_changed_effects` handler is tier-1 and may not
+            // emit `Command::SpawnProcess`; the spawn happens in
+            // `update_effects` (tier-2) which is invoked via a
+            // `KakouneSideCommand::PluginMessage` self-dispatch.
+            pending_refresh: bool = false,
         },
 
         on_state_changed_effects(flags) {
             // When the cursor moves to a new line and we're enabled, kick
             // off a fresh blame query if we don't already have a cached
             // result for this exact (file, line).
+            //
+            // Tier-1 side of the spawn split: decide whether a refresh
+            // is needed and self-dispatch into `update_effects` (tier-2)
+            // where the actual `Command::SpawnProcess` is emitted.
+            let no_op = KakouneSideEffects {
+                redraw: 0,
+                commands: vec![],
+                scroll_plans: vec![],
+            };
             if !state.enabled {
-                return effects(vec![]);
+                return no_op;
             }
             let want_query = (flags & (dirty::BUFFER_CURSOR | dirty::BUFFER_CONTENT)) != 0;
             if !want_query {
-                return effects(vec![]);
+                return no_op;
             }
             if state.file_path.is_empty() {
-                return effects(vec![]);
+                return no_op;
             }
             if state.cached_for_file == state.file_path
                 && state.cached_for_line == state.cursor_line
                 && state.cached.is_some()
             {
-                return effects(vec![]);
+                return no_op;
             }
             if state.in_flight_for == state.cursor_line {
-                // Already querying for this line.
-                return effects(vec![]);
+                return no_op;
             }
+            state.pending_refresh = true;
+            KakouneSideEffects {
+                redraw: 0,
+                commands: vec![KakouneSideCommand::PluginMessage(MessageConfig {
+                    target_plugin: "git_blame".into(),
+                    payload: vec![],
+                })],
+                scroll_plans: vec![],
+            }
+        },
+
+        update_effects(_payload) {
+            // Tier-2 spawner side of the refresh split. The tier-1
+            // `on_state_changed_effects` set `pending_refresh` and
+            // dispatched a `PluginMessage` to self; we land here with
+            // the spawn capability and emit `Command::SpawnProcess`.
+            if !state.pending_refresh {
+                return Effects::default();
+            }
+            state.pending_refresh = false;
             state.job_gen = state.job_gen.wrapping_add(1);
             state.stdout_buf.clear();
             state.in_flight_for = state.cursor_line;
-            let cmds = spawn_blame(state.job_gen, &state.file_path, state.cursor_line);
-            effects(cmds)
+            effects(spawn_blame(state.job_gen, &state.file_path, state.cursor_line))
         },
 
         on_io_event_effects(event) {
