@@ -1110,6 +1110,14 @@ impl<'a> PluginView<'a> {
         }
 
         let directives = slot.backend.unified_display(state);
+        // A plugin that uses only the legacy `annotate(...)` DSL block
+        // still has the SDK-generated default `display() -> vec![]` export,
+        // so `has_unified_display()` is true. If the unified call yields
+        // nothing, fall through to the legacy path so the plugin's
+        // `annotate_line` actually runs.
+        if directives.is_empty() {
+            return false;
+        }
         let plugin_id = slot.backend.id();
         let priority = slot.backend.display_directive_priority();
 

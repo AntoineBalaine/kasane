@@ -1600,7 +1600,34 @@ interface host-state {
 
     get-cursor-line: func() -> s32;
     get-cursor-col: func() -> s32;
+
+    /// Number of buffer lines kasane has observed via `Draw` events —
+    /// effectively the visible window line count, **not** the buffer's
+    /// total length. Kept under this name for backwards compatibility with
+    /// existing plugins; new code that wants the total should call
+    /// `get-buffer-total-lines`.
     get-line-count: func() -> u32;
+
+    /// Total line count of the focused buffer.
+    ///
+    /// Sourced from the `kasane_buf_line_count` ui_option, which the kasane
+    /// init script keeps fresh via `WinDisplay`/`NormalKey`/`InsertKey`/
+    /// `WinResize` hooks. Falls back to `get-line-count()` when the option
+    /// hasn't been published yet (e.g. before the first hook fires, or
+    /// when running against a Kakoune build that didn't accept the init
+    /// command). Plugins should treat 0 as "unknown".
+    get-buffer-total-lines: func() -> u32;
+
+    /// 0-indexed buffer line currently shown at the top of the visible
+    /// window.
+    ///
+    /// Parsed from the first integer of the `kasane_window_range` ui_option
+    /// (Kakoune emits `<line> <col> <rows> <cols>`, 1-indexed). Returns 0
+    /// when the option hasn't been published yet — that's also a valid
+    /// answer for "scrolled to the top", so combine with
+    /// `get-buffer-total-lines` to disambiguate.
+    get-window-top-line: func() -> u32;
+
     get-cols: func() -> u16;
     get-rows: func() -> u16;
     is-focused: func() -> bool;
@@ -1682,6 +1709,17 @@ interface host-state {
     /// Whether the current background is dark (true) or light (false).
     /// Based on Kakoune's default_face. Defaults to true when unknown.
     is-dark-background: func() -> bool;
+
+    /// Whether the terminal kasane is rendering to supports 24-bit
+    /// truecolor SGR (`38;2;R;G;B` / `48;2;R;G;B`). Plugins that emit
+    /// background tints should pick subtle colors when true and more
+    /// saturated colors when false — without truecolor support the host
+    /// downsamples 24-bit values to the nearest 256-palette index, so
+    /// subtle tints collapse to near-default and become invisible.
+    ///
+    /// Detected from the `COLORTERM` env var (truecolor / 24bit) at
+    /// kasane startup. Defaults to false when unknown.
+    supports-truecolor: func() -> bool;
 
     // --- v0.10.0 Tier 10a: Editor mode ---
 

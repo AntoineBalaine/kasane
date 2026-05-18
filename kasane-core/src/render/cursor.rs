@@ -127,10 +127,22 @@ fn buffer_line_to_screen_y(
     segment_map: Option<&SegmentMap>,
 ) -> u16 {
     if let Some(sm) = segment_map {
-        // Two-layer: buffer → display → screen
-        display_map
-            .and_then(|dm| dm.buffer_to_display(BufferLine(buffer_line)))
-            .and_then(|dl| sm.display_line_to_screen_y(dl.0))
+        // Two-layer: buffer → display → screen.
+        // When display_map is None, the caller has signalled "identity
+        // map" (see `dm_ref` in render/pipeline.rs which returns None
+        // for identity maps as an optimisation). In that case
+        // buffer_line == display_line, so we feed buffer_line straight
+        // into the segment map. Without this branch, identity maps
+        // would skip segment_map entirely and fall back to
+        // `buffer_line as u16`, which is exactly the pre-segmentation
+        // y that produces the duplicated-cursor symptom whenever a
+        // virtual row sits above the cursor.
+        let display_line = match display_map {
+            Some(dm) => dm.buffer_to_display(BufferLine(buffer_line)).map(|dl| dl.0),
+            None => Some(buffer_line),
+        };
+        display_line
+            .and_then(|dl| sm.display_line_to_screen_y(dl))
             .map(|y| y as u16)
             .unwrap_or(buffer_line as u16)
     } else {

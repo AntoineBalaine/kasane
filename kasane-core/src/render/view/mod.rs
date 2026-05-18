@@ -559,11 +559,93 @@ pub(crate) fn build_buffer_core_parts(
             &app_view,
         )
         .into_element();
+    // `collect_annotations` builds `annotations.left_gutter` / `right_gutter`
+    // as a Column with one FlexChild per visible buffer line. `segment_buffer`
+    // may have inserted virtual rows into the buffer column at the
+    // InsertAfter / InsertBefore anchors. Without matching blank rows in
+    // the gutter columns, the side-by-side Flex Row in `build_buffer_surface_abstract`
+    // slides the gutter widgets (line numbers, plugin gutter glyphs) onto
+    // the wrong screen rows — every buffer line after a virtual row shows
+    // the widgets that belong to the line below it, and the last buffer
+    // row falls off the bottom of the (now-shorter) gutter column with
+    // no widget at all.
+    let left_gutter = insert_virtual_gutter_rows(annotations.left_gutter, &content_annotations);
+    let right_gutter = insert_virtual_gutter_rows(annotations.right_gutter, &content_annotations);
     BufferCoreParts {
-        left_gutter: annotations.left_gutter,
+        left_gutter,
         buffer: transformed_buffer,
-        right_gutter: annotations.right_gutter,
+        right_gutter,
     }
+}
+
+/// Re-align a gutter column with the buffer column after `segment_buffer`
+/// has inserted virtual rows. The input is a Column produced by
+/// `collect_annotations` with one FlexChild per window-relative buffer
+/// line. For each `InsertAfter(n)` / `InsertBefore(n)` we splice a blank
+/// FlexChild at the matching position so row counts match.
+pub(crate) fn insert_virtual_gutter_rows(
+    gutter: Option<Element>,
+    content_annotations: &[crate::display::ContentAnnotation],
+) -> Option<Element> {
+    use crate::display::ContentAnchor;
+    let column = gutter?;
+    let (children, gap, align, cross_align) = match column {
+        Element::Flex {
+            direction: Direction::Column,
+            children,
+            gap,
+            align,
+            cross_align,
+        } => (children, gap, align, cross_align),
+        // collect_annotations only builds Column gutters; pass through
+        // any unexpected shape unchanged rather than silently dropping it.
+        other => return Some(other),
+    };
+
+    // `inserts[i] = N` means a blank row should appear AFTER existing
+    // row index N. `InsertBefore(0)` prepends; `InsertBefore(n>0)` is
+    // equivalent to `InsertAfter(n-1)`.
+    let mut inserts: Vec<usize> = Vec::new();
+    let mut prepend = 0usize;
+    for ann in content_annotations {
+        match ann.anchor {
+            ContentAnchor::InsertAfter(n) => inserts.push(n),
+            ContentAnchor::InsertBefore(0) => prepend += 1,
+            ContentAnchor::InsertBefore(n) => inserts.push(n - 1),
+        }
+    }
+    inserts.sort_unstable();
+
+    if inserts.is_empty() && prepend == 0 {
+        return Some(Element::Flex {
+            direction: Direction::Column,
+            children,
+            gap,
+            align,
+            cross_align,
+        });
+    }
+
+    let blank = || FlexChild::fixed(Element::text(" ", crate::protocol::WireFace::default()));
+    let mut out: Vec<FlexChild> = Vec::with_capacity(children.len() + inserts.len() + prepend);
+    for _ in 0..prepend {
+        out.push(blank());
+    }
+    let mut next_insert_idx = 0;
+    for (row_idx, child) in children.into_iter().enumerate() {
+        out.push(child);
+        while next_insert_idx < inserts.len() && inserts[next_insert_idx] == row_idx {
+            out.push(blank());
+            next_insert_idx += 1;
+        }
+    }
+    Some(Element::Flex {
+        direction: Direction::Column,
+        children: out,
+        gap,
+        align,
+        cross_align,
+    })
 }
 
 pub(crate) fn build_buffer_surface_abstract(

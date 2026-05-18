@@ -31,12 +31,30 @@ pub fn handle_deferred_commands(
 }
 
 /// Execute a command batch, extracting host-owned scroll plans and cascading deferred effects.
+///
+/// Top-level entry point: starts at recursion depth 0. Internal callers
+/// that already sit on a recursion chain should use
+/// [`handle_command_batch_with_depth`] so `MAX_INJECT_DEPTH` actually
+/// limits `Command::InjectInput`/`Command::InjectKey` cascades.
 pub fn handle_command_batch(
     commands: Vec<Command>,
     ctx: &mut DeferredContext<'_>,
     command_source_plugin: Option<&PluginId>,
 ) -> bool {
     handle_command_batch_inner(commands, ctx, command_source_plugin, 0)
+}
+
+/// Same as [`handle_command_batch`] but threads `depth` through. Used by
+/// internal callers that are already part of a recursive cascade
+/// (e.g. surface routing triggered by an input event) so re-injected
+/// keys cannot loop forever.
+pub(super) fn handle_command_batch_with_depth(
+    commands: Vec<Command>,
+    ctx: &mut DeferredContext<'_>,
+    command_source_plugin: Option<&PluginId>,
+    depth: usize,
+) -> bool {
+    handle_command_batch_inner(commands, ctx, command_source_plugin, depth)
 }
 
 fn handle_command_batch_inner(
@@ -104,13 +122,21 @@ pub(super) fn dispatch_input_event(
     if let Some(surface_commands) =
         super::route_surface_key_input(&input, ctx.surface_registry, ctx.state, total)
     {
-        return handle_sourced_surface_commands(vec![surface_commands], ctx);
+        return handle_sourced_surface_commands_with_depth(
+            vec![surface_commands],
+            ctx,
+            depth + 1,
+        );
     }
 
     if let Some(surface_commands) =
         super::route_surface_text_input(&input, ctx.surface_registry, ctx.state, total)
     {
-        return handle_sourced_surface_commands(vec![surface_commands], ctx);
+        return handle_sourced_surface_commands_with_depth(
+            vec![surface_commands],
+            ctx,
+            depth + 1,
+        );
     }
 
     let surface_event = super::surface_event_from_input(&input);
@@ -146,7 +172,9 @@ pub(super) fn dispatch_input_event(
         })
         .unwrap_or_default();
 
-    if !surface_commands.is_empty() && handle_sourced_surface_commands(surface_commands, ctx) {
+    if !surface_commands.is_empty()
+        && handle_sourced_surface_commands_with_depth(surface_commands, ctx, depth + 1)
+    {
         return true;
     }
 
@@ -956,13 +984,31 @@ fn handle_start_process_task(
 
 /// Execute grouped surface commands while preserving each surface owner's plugin identity.
 ///
+/// Top-level entry point: starts at recursion depth 0. Internal callers
+/// that already sit on an input-dispatch chain must use
+/// [`handle_sourced_surface_commands_with_depth`] so `Command::InjectKey`
+/// emitted from `handle_surface_event` doesn't loop indefinitely.
+///
 /// Returns `true` if a `Quit` command was encountered.
 pub fn handle_sourced_surface_commands(
     command_groups: Vec<SourcedSurfaceCommands>,
     ctx: &mut DeferredContext<'_>,
 ) -> bool {
+    handle_sourced_surface_commands_with_depth(command_groups, ctx, 0)
+}
+
+pub(super) fn handle_sourced_surface_commands_with_depth(
+    command_groups: Vec<SourcedSurfaceCommands>,
+    ctx: &mut DeferredContext<'_>,
+    depth: usize,
+) -> bool {
     for entry in command_groups {
-        if handle_command_batch(entry.commands, ctx, entry.source_plugin.as_ref()) {
+        if handle_command_batch_with_depth(
+            entry.commands,
+            ctx,
+            entry.source_plugin.as_ref(),
+            depth,
+        ) {
             return true;
         }
     }

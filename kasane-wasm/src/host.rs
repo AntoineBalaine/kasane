@@ -13,6 +13,22 @@ use wasmtime_wasi::WasiCtxBuilder;
 use crate::bindings;
 use crate::convert;
 
+/// Detect whether the host terminal advertises 24-bit truecolor support.
+///
+/// Reads the `COLORTERM` env var once at host construction. The accepted
+/// values (`truecolor`, `24bit`) are the de-facto standard set by
+/// xterm-derived emulators and propagated by tmux when configured for
+/// truecolor passthrough. Anything else (including absent) returns false
+/// — we'd rather plugins pick saturated fallback colors than emit subtle
+/// 24-bit values that get downsampled to near-default by the terminal /
+/// tmux 256-color path.
+fn detect_truecolor_support() -> bool {
+    matches!(
+        std::env::var("COLORTERM").ok().as_deref(),
+        Some("truecolor") | Some("24bit")
+    )
+}
+
 /// Host-side state accessible to WASM plugins via imported functions.
 ///
 /// Contains cached copies of AppState fields. Updated before each WASM call
@@ -95,6 +111,11 @@ pub(crate) struct HostState {
     // --- v0.8.0 Tier 9: Theme / Color context ---
     pub theme: kasane_core::render::theme::Theme,
     pub is_dark: bool,
+    /// Whether the active terminal advertises 24-bit truecolor support
+    /// (via `COLORTERM=truecolor` / `24bit`). Plugins use this to choose
+    /// between subtle and saturated background tints — subtle 24-bit RGB
+    /// values get downsampled to near-default on 256-only terminals.
+    pub supports_truecolor: bool,
 
     // --- Tier 11: Runtime state ---
     pub is_dragging: bool,
@@ -177,6 +198,7 @@ impl Default for HostState {
             history: None,
             theme: kasane_core::render::theme::Theme::default_theme(),
             is_dark: true,
+            supports_truecolor: detect_truecolor_support(),
             is_dragging: false,
             backend_cell_metrics: None,
             display_unit_map: None,
@@ -213,6 +235,26 @@ impl bindings::kasane::plugin::host_state::Host for HostState {
     }
     fn get_line_count(&mut self) -> u32 {
         self.line_count
+    }
+    fn get_buffer_total_lines(&mut self) -> u32 {
+        // The init script publishes %val{buf_line_count} into ui_options on
+        // every relevant hook. Fall back to the visible-window count if
+        // the option hasn't been pushed yet — better than reporting 0
+        // when callers want a non-zero default.
+        self.ui_options
+            .get("kasane_buf_line_count")
+            .and_then(|s| s.parse::<u32>().ok())
+            .unwrap_or(self.line_count)
+    }
+    fn get_window_top_line(&mut self) -> u32 {
+        // %val{window_range} is "<line> <col> <rows> <cols>", 1-indexed.
+        // Convert to a 0-indexed buffer line; absent/malformed → 0.
+        self.ui_options
+            .get("kasane_window_range")
+            .and_then(|s| s.split_whitespace().next())
+            .and_then(|n| n.parse::<u32>().ok())
+            .map(|n| n.saturating_sub(1))
+            .unwrap_or(0)
     }
     fn get_cols(&mut self) -> u16 {
         self.cols
@@ -488,6 +530,10 @@ impl bindings::kasane::plugin::host_state::Host for HostState {
 
     fn is_dark_background(&mut self) -> bool {
         self.is_dark
+    }
+
+    fn supports_truecolor(&mut self) -> bool {
+        self.supports_truecolor
     }
 
     // --- v0.10.0 Tier 10a: Editor mode ---

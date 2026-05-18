@@ -820,6 +820,15 @@ pub(crate) fn generate_sdk_helpers() -> proc_macro2::TokenStream {
                 host_state::is_dark_background()
             }
 
+            /// Whether the host terminal advertises 24-bit truecolor
+            /// support (`COLORTERM=truecolor` / `24bit`). Plugins that
+            /// emit background tints should pick saturated colors when
+            /// this returns false so the values survive 256-palette
+            /// downsampling on terminals without truecolor passthrough.
+            pub fn supports_truecolor() -> bool {
+                super::kasane::plugin::host_state::supports_truecolor()
+            }
+
             /// Query the host theme for a style, falling back to `fallback` if not found.
             pub fn theme_style_or(token: &str, fallback: Style) -> Style {
                 get_theme_style(token).unwrap_or(fallback)

@@ -266,6 +266,15 @@ where
             } else {
                 let surface_event = surface_event_from_input(&input_event);
                 let workspace_changed = matches!(input_event, InputEvent::Resize(..));
+                // If the focused workspace surface is plugin-owned (no kak
+                // session bound), drop the kak-passthrough that update()
+                // produces for unmatched Msg::Key events — otherwise
+                // unhandled keys leak from a focused plugin overlay
+                // (e.g. tree.sidebar) into the underlying kak buffer.
+                let focused = ctx.surface_registry.workspace().focused();
+                let suppress_kak_keys = focused
+                    != kasane_core::surface::SurfaceId::BUFFER
+                    && ctx.surface_registry.session_for_surface(focused).is_none();
                 let state = std::mem::take(ctx.state);
                 let (
                     state,
@@ -283,6 +292,21 @@ where
                     ctx.scroll_amount,
                 );
                 *ctx.state = state;
+                let commands = if suppress_kak_keys {
+                    commands
+                        .into_iter()
+                        .filter(|cmd| {
+                            !matches!(
+                                cmd,
+                                kasane_core::plugin::Command::SendToKakoune(
+                                    kasane_core::protocol::KasaneRequest::Keys(_)
+                                )
+                            )
+                        })
+                        .collect()
+                } else {
+                    commands
+                };
                 let surface_commands = surface_event
                     .map(|event| {
                         ctx.surface_registry

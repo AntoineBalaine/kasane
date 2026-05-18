@@ -118,26 +118,95 @@ pub fn spawn_kakoune(args: &[String]) -> Result<(KakouneReader, KakouneWriter, K
     spawn_kakoune_for_spec(&SessionSpec::primary(None, args.to_vec()))
 }
 
-/// Kakoune init command injected via `-e` to propagate buffer metadata through `ui_options`.
+/// Kakoune init command injected via `-e` to propagate buffer/window metadata
+/// through `ui_options`.
 ///
 /// - `remove-hooks` + `hook -group`: idempotent (safe on `-c` reconnect)
-/// - `WinDisplay`: fires on every buffer switch (`:edit`, `:buffer`)
 /// - `set-option -add`: preserves existing ui_options (e.g. kak-lsp filetype)
 /// - Quoted values: handles paths with spaces
+///
+/// Hooks:
+/// - `WinDisplay` fires on `:edit`/`:buffer` switches.
+/// - `NormalIdle`/`InsertIdle` fire after kak goes idle following keystroke
+///   processing. Idle (not `NormalKey`/`InsertKey`) because per-key hooks
+///   observe `%val{window_range}` *before* kak scrolls the viewport to follow
+///   the cursor; idle hooks see the post-scroll state. ~50 ms latency before
+///   the scrollbar refreshes, imperceptible in practice.
+/// - `WinResize` fires on window resize.
+///
+/// **Every hook sets all four keys**, not just the scroll geometry pair.
+/// Necessary because `WinDisplay` does **not** fire for files passed on
+/// the kak command line at startup — only for runtime `:edit`/`:buffer`
+/// switches. Without the idle hooks pulling `%val{buffile}` themselves,
+/// plugins gated on `kasane_buffile` (git-diff, pane_manager, tree) would
+/// never see the focused file's path on the very first buffer kasane
+/// loads. Idempotent: `set-option -add` for a strmap replaces by key.
+///
+/// Published values:
+/// - `kasane_buffile`, `kasane_bufname` — focused buffer identity.
+/// - `kasane_window_range` — `<line> <col> <rows> <cols>` of the visible
+///   window (1-indexed).
+/// - `kasane_buf_line_count` — total buffer line count.
 const KASANE_INIT_COMMAND: &str = "\
     remove-hooks global kasane-meta; \
     hook -group kasane-meta global WinDisplay .* %{ \
         set-option -add window ui_options \
             \"kasane_buffile=%val{buffile}\" \
             \"kasane_bufname=%val{bufname}\" \
+            \"kasane_window_range=%val{window_range}\" \
+            \"kasane_buf_line_count=%val{buf_line_count}\" \
+    }; \
+    hook -group kasane-meta global NormalIdle .* %{ \
+        set-option -add window ui_options \
+            \"kasane_buffile=%val{buffile}\" \
+            \"kasane_bufname=%val{bufname}\" \
+            \"kasane_window_range=%val{window_range}\" \
+            \"kasane_buf_line_count=%val{buf_line_count}\" \
+    }; \
+    hook -group kasane-meta global InsertIdle .* %{ \
+        set-option -add window ui_options \
+            \"kasane_buffile=%val{buffile}\" \
+            \"kasane_bufname=%val{bufname}\" \
+            \"kasane_window_range=%val{window_range}\" \
+            \"kasane_buf_line_count=%val{buf_line_count}\" \
+    }; \
+    hook -group kasane-meta global WinResize .* %{ \
+        set-option -add window ui_options \
+            \"kasane_buffile=%val{buffile}\" \
+            \"kasane_bufname=%val{bufname}\" \
+            \"kasane_window_range=%val{window_range}\" \
+            \"kasane_buf_line_count=%val{buf_line_count}\" \
     }";
 
 fn kak_command_argv(spec: &SessionSpec) -> Vec<String> {
     let mut argv = vec!["-ui".to_string(), "json".to_string()];
-    // Kasane's -e comes first so user -e args run after (can override)
+
+    // Kakoune accepts only one `-e` switch (it errors with
+    // "Fatal error: switch '-e' specified more than once" on a
+    // duplicate). Plugins that spawn pane clients (tree, fuzzy
+    // finder, etc.) need to ship their own init script alongside
+    // the kasane metadata-propagation hook below. Scan spec.args
+    // for an existing `-e <cmd>` and, if present, merge it with
+    // `KASANE_INIT_COMMAND` separated by `;` — the two commands are
+    // independent statements, so merging preserves semantics.
+    let mut combined_init = KASANE_INIT_COMMAND.to_string();
+    let mut filtered_args: Vec<String> = Vec::with_capacity(spec.args.len());
+    let mut iter = spec.args.iter();
+    while let Some(arg) = iter.next() {
+        if arg == "-e" {
+            if let Some(user_cmd) = iter.next() {
+                combined_init.push(';');
+                combined_init.push(' ');
+                combined_init.push_str(user_cmd);
+            }
+        } else {
+            filtered_args.push(arg.clone());
+        }
+    }
+
     argv.push("-e".to_string());
-    argv.push(KASANE_INIT_COMMAND.to_string());
-    argv.extend(spec.args.iter().cloned());
+    argv.push(combined_init);
+    argv.extend(filtered_args);
     argv
 }
 
@@ -190,7 +259,13 @@ impl DaemonHandle {
             return;
         }
 
-        // Try graceful shutdown via `kak -p <session> <<< kill-session`
+        // Try graceful shutdown via `kak -p <session> <<< kill!`.
+        // `kill!` is Kakoune's actual daemon-terminate command (commands.cc);
+        // the previous spelling `kill-session` did not exist, was silently
+        // dropped by the daemon, and we always fell through to SIGKILL —
+        // skipping KakEnd hooks (`:` prompt history persistence, kak-lsp
+        // lsp-exit, etc.). The bang variant skips the modified-buffers
+        // refusal that `kill` does on its own.
         let _ = Command::new("kak")
             .arg("-p")
             .arg(&self.session_name)
@@ -200,12 +275,12 @@ impl DaemonHandle {
             .spawn()
             .and_then(|mut p| {
                 if let Some(ref mut stdin) = p.stdin {
-                    let _ = stdin.write_all(b"kill-session\n");
+                    let _ = stdin.write_all(b"kill!\n");
                 }
                 p.wait()
             });
 
-        // Wait briefly for kakoune to process kill-session and run KakEnd hooks.
+        // Wait briefly for kakoune to process kill! and run KakEnd hooks.
         // Most hooks complete within 200ms. Hooks that take longer (e.g.
         // kak-lsp's lsp-exit) are interrupted, but LSP servers handle client
         // disconnect gracefully per the LSP specification.
@@ -396,7 +471,28 @@ mod tests {
     }
 
     #[test]
-    fn kasane_init_command_comes_before_user_args() {
+    fn kasane_init_command_publishes_scroll_options() {
+        // The init command must register hooks that push window_range and
+        // buf_line_count into ui_options on the events that change them.
+        // Plugins (scrollbar, future minimap, etc.) depend on these keys
+        // being kept fresh.
+        assert!(KASANE_INIT_COMMAND.contains("kasane_window_range=%val{window_range}"));
+        assert!(KASANE_INIT_COMMAND.contains("kasane_buf_line_count=%val{buf_line_count}"));
+        // Bootstrap on initial display.
+        assert!(KASANE_INIT_COMMAND.contains("WinDisplay"));
+        // Ongoing tracking through scrolling — NormalIdle/InsertIdle so the
+        // hook observes the post-scroll window_range, not the pre-scroll one.
+        assert!(KASANE_INIT_COMMAND.contains("NormalIdle"));
+        assert!(KASANE_INIT_COMMAND.contains("InsertIdle"));
+        // Resize.
+        assert!(KASANE_INIT_COMMAND.contains("WinResize"));
+    }
+
+    #[test]
+    fn kasane_init_command_merges_with_user_e_arg() {
+        // Kakoune rejects duplicate `-e` switches with a fatal error,
+        // so kasane's init command and any user/plugin `-e <cmd>` must
+        // collapse into a single combined `-e` separated by `;`.
         let spec = SessionSpec::primary(
             None,
             vec![
@@ -407,12 +503,13 @@ mod tests {
         );
         let argv = kak_command_argv(&spec);
 
-        // Kasane's -e is at index 2-3, user's -e is at index 4-5
+        // Single -e at index 2-3 with kasane init + user cmd merged.
         assert_eq!(argv[2], "-e");
-        assert_eq!(argv[3], KASANE_INIT_COMMAND);
-        assert_eq!(argv[4], "-e");
-        assert_eq!(argv[5], "colorscheme gruvbox");
-        assert_eq!(argv[6], "file.txt");
+        let combined = format!("{}; colorscheme gruvbox", KASANE_INIT_COMMAND);
+        assert_eq!(argv[3], combined);
+        assert_eq!(argv[4], "file.txt");
+        // No second -e in the argv.
+        assert_eq!(argv.iter().filter(|a| a.as_str() == "-e").count(), 1);
     }
 
     #[test]

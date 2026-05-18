@@ -125,6 +125,7 @@ fn update_inner<E: PluginEffects>(
             let req_kind = match &req {
                 KakouneRequest::Draw { .. } => "Draw",
                 KakouneRequest::DrawStatus { .. } => "DrawStatus",
+                KakouneRequest::SetUiOptions { .. } => "SetUiOptions",
                 _ => "",
             };
             if !req_kind.is_empty() {

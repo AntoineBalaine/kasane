@@ -461,6 +461,7 @@ pub fn handler_flag_bit(name: &str) -> Option<u32> {
         "cell-decoration" => Some(1 << 20),
         "navigation-policy" => Some(1 << 21),
         "navigation-action" => Some(1 << 22),
+        "content-annotator" => Some(1 << 25),
         _ => None,
     }
 }
