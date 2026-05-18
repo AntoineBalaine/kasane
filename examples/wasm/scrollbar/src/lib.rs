@@ -245,7 +245,11 @@ mod plugin {
                 &state.buffer_path,
                 &state.lpr_repo_root,
             );
-            Effects::default()
+            KakouneSideEffects {
+                redraw: 0,
+                commands: vec![],
+                scroll_plans: vec![],
+            }
         },
 
         slots {
@@ -371,22 +375,31 @@ mod plugin {
             /// deletions from git-diff) and `lpr.threads` (commented
             /// lines from lpr_render). Last value wins per topic; the
             /// state is replaced wholesale on each publish.
-            fn on_subscription(topic: String, values: Vec<ChannelValue>) -> RuntimeEffects {
+            fn on_subscription(topic: String, values: Vec<ChannelValue>) -> KakouneSideEffects {
+                let no_op = KakouneSideEffects {
+                    redraw: 0,
+                    commands: vec![],
+                    scroll_plans: vec![],
+                };
                 if topic != "git.diff.marks" {
-                    return effects(vec![]);
+                    return no_op;
                 }
                 let Some(latest) = values.last() else {
-                    return effects(vec![]);
+                    return no_op;
                 };
                 let Some(payload) = kasane_plugin_sdk::channel::deserialize::<Vec<(u32, u8)>>(&latest.data) else {
-                    return effects(vec![]);
+                    return no_op;
                 };
                 STATE.with(|s| {
                     let mut st = s.borrow_mut();
                     st.diff_marks = payload;
                     st.bump_generation();
                 });
-                effects(vec![Command::RequestRedraw(dirty::ALL)])
+                KakouneSideEffects {
+                    redraw: dirty::ALL as u16,
+                    commands: vec![],
+                    scroll_plans: vec![],
+                }
             }
         },
     }

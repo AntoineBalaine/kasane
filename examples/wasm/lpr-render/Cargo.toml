@@ -17,7 +17,10 @@ serde_json = "1"
 base64 = "0.22"
 
 [dev-dependencies]
-kasane-plugin-test-utils = { path = "../../../kasane-plugin-test-utils" }
+# kasane-plugin-test-utils is excluded from the workspace pending rework
+# against upstream's new Plugin trait + HandlerRegistry shape. Tests that
+# depend on it are disabled until the rework lands.
+# kasane-plugin-test-utils = { path = "../../../kasane-plugin-test-utils" }
 insta = { version = "1", features = ["json"] }
 
 [profile.release]

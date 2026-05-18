@@ -176,7 +176,11 @@ mod plugin {
         on_state_changed_effects(flags) {
             let _ = flags;
             state.threads = parse_payload(&state.raw_threads);
-            Effects::default()
+            KakouneSideEffects {
+                redraw: 0,
+                commands: vec![],
+                scroll_plans: vec![],
+            }
         },
 
         annotate(line, _ctx) {

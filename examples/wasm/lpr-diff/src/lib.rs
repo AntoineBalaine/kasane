@@ -230,7 +230,11 @@ mod plugin {
                 .unwrap_or_default();
             state.marks = marks_for_hunks(&hunks_for_buffer);
             state.removals = inline_removals(&hunks_for_buffer);
-            Effects::default()
+            KakouneSideEffects {
+                redraw: 0,
+                commands: vec![],
+                scroll_plans: vec![],
+            }
         },
 
         annotate(line, _ctx) {
