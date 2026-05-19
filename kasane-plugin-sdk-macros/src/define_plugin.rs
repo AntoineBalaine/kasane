@@ -177,11 +177,41 @@ pub(crate) fn define_plugin_impl(
     let sdk_helpers = generate_sdk_helpers();
 
     // 2. State definition (if present)
-    let user_impl_methods: Vec<_> = def
+    //
+    // Methods inside `impl { ... }` get routed to one of two places:
+    //   - GUEST_EXPORT methods become direct Guest exports so the host's
+    //     WASM adapter can invoke them. Without this routing the user's
+    //     method ends up as an inherent function on `__KasanePluginState`
+    //     and the Guest export silently falls back to the empty default
+    //     from `defaults.rs`. Pub/sub methods need this so
+    //     `evaluate_pubsub` actually sees the plugin's published values
+    //     and delivers subscriptions.
+    //   - Everything else remains an inherent associated function on
+    //     `__KasanePluginState` (the historical behavior).
+    const GUEST_EXPORT_METHODS: &[&str] = &[
+        "publish_value",
+        "on_subscription",
+    ];
+    let (guest_export_methods, user_impl_methods): (Vec<&ImplItemFn>, Vec<&ImplItemFn>) = def
         .impl_block
         .as_ref()
-        .map(|methods| methods.iter().collect())
+        .map(|methods| {
+            methods.iter().partition(|m| {
+                GUEST_EXPORT_METHODS
+                    .iter()
+                    .any(|name| m.sig.ident == *name)
+            })
+        })
         .unwrap_or_default();
+    let pick_guest_export = |name: &str| -> proc_macro2::TokenStream {
+        guest_export_methods
+            .iter()
+            .find(|m| m.sig.ident == name)
+            .map(|m| quote! { #m })
+            .unwrap_or_else(|| quote! {})
+    };
+    let publish_value_method = pick_guest_export("publish_value");
+    let on_subscription_method = pick_guest_export("on_subscription");
 
     let state_tokens = if let Some(ref state_def) = def.state {
         let fields: Vec<_> = state_def
@@ -912,6 +942,8 @@ pub(crate) fn define_plugin_impl(
             #register_capabilities_method
             #state_hash_method
             #persist_methods
+            #publish_value_method
+            #on_subscription_method
         }
 
         export!(__KasanePlugin);
