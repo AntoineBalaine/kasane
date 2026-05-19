@@ -104,6 +104,33 @@ define-command -params 1..2 lpr-start \
     }
 }
 
+# lpr-stop — end the active review session: close the sidebar pane,
+# clear the per-window ui_options the kakrc publishes
+# (kasane_lpr_repo_root, kasane_lpr_diff_hunks, kasane_lpr_threads),
+# kill the per-session daemon process matched by its --socket
+# argument, and remove the socket file so lpr--ensure-daemon does not
+# see a stale path on a subsequent :lpr-start.
+#
+# Idempotent: safe to call when nothing is running. The ui_options
+# clear only affects the calling window; overlays in other windows
+# clear naturally on their next BufWritePost (lpr--publish-diff sees
+# no socket and emits an empty payload).
+define-command lpr-stop \
+    -docstring 'lpr-stop: end the active review (kill daemon, drop sidebar, clear overlays)' %{
+    try %{ lpr-sidebar-close }
+    set-option -add window ui_options "kasane_lpr_repo_root="
+    set-option -add window ui_options "kasane_lpr_diff_hunks="
+    set-option -add window ui_options "kasane_lpr_threads="
+    nop %sh{
+        socket="$kak_opt_lpr_socket"
+        if [ -n "$socket" ]; then
+            pkill -f "kasane-lpr-daemon --socket $socket" 2>/dev/null
+            rm -f "$socket"
+        fi
+    }
+    echo -markup '{Information}lpr: stopped'
+}
+
 # lpr-list — open *lpr-list* with one review per line:
 #   <active-marker> <id-prefix>  <source>..<target>  <createdAt>
 define-command lpr-list -docstring 'lpr-list: open the saved-reviews list' %{
@@ -1044,6 +1071,7 @@ Actions
 
   Start / resume a review        :lpr-start <base> [<compare>]
   (working-tree mode if no compare)
+  Stop the active review         :lpr-stop
   Switch / list reviews          :lpr-list, :lpr-activate <id>, :lpr-delete <id>
   Show active review info        :lpr-status
   File list (also :lpr)          :lpr-files
