@@ -4,6 +4,7 @@ mod authority;
 mod cache;
 pub mod capability;
 mod convert;
+pub mod daemon_registry;
 pub mod error;
 mod host;
 pub use kasane_plugin_package::manifest;

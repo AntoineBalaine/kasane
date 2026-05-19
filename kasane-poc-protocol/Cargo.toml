@@ -8,3 +8,4 @@ description = "Wire format for the daemon-plugin POC. Postcard + COBS framing."
 [dependencies]
 serde = { workspace = true }
 postcard = { workspace = true }
+anyhow = { workspace = true }

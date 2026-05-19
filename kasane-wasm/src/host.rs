@@ -745,14 +745,19 @@ impl bindings::kasane::plugin::host_state::Host for HostState {
     }
 
     /// Forward a plugin's daemon query through the host's daemon
-    /// registry. POC stub: returns DaemonNotFound until the registry
-    /// is wired in step 4 of the daemon-plugin POC.
+    /// registry.
     fn query_daemon(
         &mut self,
-        _daemon_name: String,
-        _request: Vec<u8>,
+        daemon_name: String,
+        request: Vec<u8>,
     ) -> Result<Vec<u8>, bindings::kasane::plugin::host_state::QueryDaemonError> {
-        Err(bindings::kasane::plugin::host_state::QueryDaemonError::DaemonNotFound)
+        use crate::daemon_registry::{QueryError, global};
+        use bindings::kasane::plugin::host_state::QueryDaemonError as WitError;
+        global().query(&daemon_name, request).map_err(|e| match e {
+            QueryError::NotFound => WitError::DaemonNotFound,
+            QueryError::Disconnected(msg) => WitError::DaemonDisconnected(msg),
+            QueryError::DaemonError(msg) => WitError::DaemonError(msg),
+        })
     }
 }
 
@@ -1380,6 +1385,14 @@ pub(crate) fn sync_from_app_state(host: &mut HostState, state: &AppState, view_d
         host.info_count = state.observed.infos.len() as u32;
         host.infos.clone_from(&state.observed.infos);
     }
+
+    // Daemon registry: scan ui_options for kasane_*_daemon_socket
+    // keys and open outbound connections to any newly-published
+    // daemons. Idempotent for already-registered daemons. Runs
+    // unconditionally rather than gated on OPTIONS dirty because
+    // the first sync_from_app_state call for a freshly-loaded
+    // plugin needs to see existing registrations.
+    crate::daemon_registry::ensure_registered_from_ui_options(&state.observed.ui_options);
 
     // Tier 5 (OPTIONS): ui_options, config, theme, faces
     if view_deps.intersects(DirtyFlags::OPTIONS) {

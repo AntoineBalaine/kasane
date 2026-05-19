@@ -18,10 +18,13 @@ serde = { workspace = true }
 thiserror = { workspace = true }
 sha2 = { workspace = true }
 unicode-width = { workspace = true }
+crossbeam-channel = { workspace = true }
+kasane-poc-protocol = { path = "../kasane-poc-protocol" }
 
 [dev-dependencies]
 criterion = { workspace = true }
 tempfile = "3"
+kasane-poc-daemon = { path = "../kasane-poc-daemon" }
 
 [[bench]]
 name = "io_event"

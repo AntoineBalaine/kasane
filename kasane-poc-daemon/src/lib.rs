@@ -7,7 +7,6 @@
 //! prefix. Simpler than COBS for the POC; framing recovery is not a
 //! concern at this layer.
 
-use std::io::{Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -15,9 +14,10 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
+pub use kasane_poc_protocol::{decode_payload, encode_payload, read_frame, write_frame};
 use kasane_poc_protocol::{
-    DaemonEvent, DaemonFrame, DaemonResponse, HostFrame, HostRequest, Item,
+    DaemonEnvelope, DaemonEvent, DaemonResponse, HostEnvelope, HostRequest, Item,
 };
 
 /// Compute the deterministic socket path for the daemon given a kak
@@ -27,39 +27,6 @@ pub fn socket_path(kak_session: &str) -> PathBuf {
     let runtime = std::env::var("XDG_RUNTIME_DIR")
         .unwrap_or_else(|_| std::env::temp_dir().to_string_lossy().to_string());
     Path::new(&runtime).join(format!("kasane-poc-{kak_session}.sock"))
-}
-
-/// Read one length-prefixed postcard frame from the stream.
-/// Returns Ok(None) on clean EOF. Generic over Read so callers can
-/// pass `&UnixStream` (via the impl Read for &UnixStream) when they
-/// want to read without taking exclusive ownership.
-pub fn read_frame<R: Read, T: serde::de::DeserializeOwned>(stream: &mut R) -> Result<Option<T>> {
-    let mut len_buf = [0u8; 4];
-    match stream.read_exact(&mut len_buf) {
-        Ok(()) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
-        Err(e) => return Err(e).context("read length prefix"),
-    }
-    let len = u32::from_le_bytes(len_buf) as usize;
-    if len > 8 * 1024 * 1024 {
-        bail!("frame length {len} exceeds 8 MiB sanity cap");
-    }
-    let mut payload = vec![0u8; len];
-    stream.read_exact(&mut payload).context("read payload")?;
-    let value = postcard::from_bytes(&payload).context("decode postcard")?;
-    Ok(Some(value))
-}
-
-/// Write one length-prefixed postcard frame to the stream. Generic
-/// over Write so callers can pass either `&mut UnixStream` or a
-/// mutex-guarded clone.
-pub fn write_frame<W: Write, T: serde::Serialize>(stream: &mut W, value: &T) -> Result<()> {
-    let payload: Vec<u8> = postcard::to_allocvec(value).context("encode postcard")?;
-    let len = u32::try_from(payload.len()).context("payload too large")?;
-    stream.write_all(&len.to_le_bytes())?;
-    stream.write_all(&payload)?;
-    stream.flush()?;
-    Ok(())
 }
 
 /// Produce a deterministic list of synthetic items. Same input gives
@@ -153,27 +120,41 @@ fn handle_connection(stream: UnixStream, shared: Arc<Shared>) -> Result<()> {
         if shared.shutdown.load(Ordering::Relaxed) {
             return Ok(());
         }
-        let frame: Option<HostFrame> = read_frame(&mut &reader)?;
-        let Some(frame) = frame else {
+        let envelope: Option<HostEnvelope> = read_frame(&mut &reader)?;
+        let Some(envelope) = envelope else {
             // Clean EOF. Drop subscription, return.
             let mut subs = shared.subscribers.lock().unwrap();
             subs.retain(|s| !Arc::ptr_eq(s, &writer));
             return Ok(());
         };
-        match frame {
-            HostFrame::Request {
+        match envelope {
+            HostEnvelope::Request {
                 request_id,
-                request,
+                payload,
             } => {
-                let response = handle_request(request);
-                let reply = DaemonFrame::Response {
-                    request_id,
-                    response,
+                let reply = match decode_payload::<HostRequest>(&payload) {
+                    Ok(request) => {
+                        let response = handle_request(request);
+                        match encode_payload(&response) {
+                            Ok(payload) => DaemonEnvelope::Response {
+                                request_id,
+                                payload,
+                            },
+                            Err(e) => DaemonEnvelope::Error {
+                                request_id,
+                                message: format!("encode response: {e}"),
+                            },
+                        }
+                    }
+                    Err(e) => DaemonEnvelope::Error {
+                        request_id,
+                        message: format!("decode request: {e}"),
+                    },
                 };
                 let mut w = writer.lock().unwrap();
                 write_frame(&mut *w, &reply)?;
             }
-            HostFrame::Subscribe { channel } => {
+            HostEnvelope::Subscribe { channel } => {
                 if channel == "items.events" {
                     let mut subs = shared.subscribers.lock().unwrap();
                     if !subs.iter().any(|s| Arc::ptr_eq(s, &writer)) {
@@ -183,13 +164,13 @@ fn handle_connection(stream: UnixStream, shared: Arc<Shared>) -> Result<()> {
                     let mut w = writer.lock().unwrap();
                     write_frame(
                         &mut *w,
-                        &DaemonFrame::Log {
+                        &DaemonEnvelope::Log {
                             message: format!("unknown channel: {channel}"),
                         },
                     )?;
                 }
             }
-            HostFrame::Unsubscribe { channel: _ } => {
+            HostEnvelope::Unsubscribe { channel: _ } => {
                 let mut subs = shared.subscribers.lock().unwrap();
                 subs.retain(|s| !Arc::ptr_eq(s, &writer));
             }
@@ -222,16 +203,28 @@ fn broadcaster_loop(shared: Arc<Shared>) {
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
-        let frame = DaemonFrame::Event {
+        let event = DaemonEvent::Tick { ts, counter };
+        let payload = match encode_payload(&event) {
+            Ok(p) => p,
+            Err(e) => {
+                tracing_eprintln(&format!("encode tick event failed: {e}"));
+                continue;
+            }
+        };
+        let envelope = DaemonEnvelope::Event {
             channel: "items.events".to_string(),
-            event: DaemonEvent::Tick { ts, counter },
+            payload,
         };
         let subs = shared.subscribers.lock().unwrap().clone();
         for sub in subs {
             let mut stream = sub.lock().unwrap();
             // Ignore write errors; the connection will be cleaned up
             // when its handler thread next reads EOF.
-            let _ = write_frame(&mut *stream, &frame);
+            let _ = write_frame(&mut *stream, &envelope);
         }
     }
+}
+
+fn tracing_eprintln(msg: &str) {
+    eprintln!("[kasane-poc-daemon] {msg}");
 }

@@ -2773,6 +2773,7 @@ dependencies = [
 name = "kasane-poc-protocol"
 version = "0.0.1"
 dependencies = [
+ "anyhow",
  "postcard",
  "serde",
 ]
@@ -2853,8 +2854,11 @@ dependencies = [
  "anyhow",
  "compact_str",
  "criterion",
+ "crossbeam-channel",
  "kasane-core",
  "kasane-plugin-package",
+ "kasane-poc-daemon",
+ "kasane-poc-protocol",
  "kasane-wit",
  "serde",
  "sha2 0.11.0",
