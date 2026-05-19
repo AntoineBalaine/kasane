@@ -2772,6 +2772,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kasane-renderer-test-utils"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "kasane-core",
+ "kasane-wasm",
+ "serde_json",
+]
+
+[[package]]
 name = "kasane-syntax"
 version = "0.1.0"
 dependencies = [

@@ -19,10 +19,10 @@
 //!   harness work; until then the "with real diff output" assertion
 //!   stays a tmux-driven integration test.
 
-use kasane_plugin_test_utils::{TestSession, dirty};
+use kasane_renderer_test_utils::{TestSession, dirty};
 
-const WASM: &str = "/tank/projects/kasane/plugins/git-diff/target/wasm32-wasip2/release/kasane_wasm_git_diff.wasm";
-const KDL: &str = "/tank/projects/kasane/plugins/git-diff/kasane-plugin.kdl";
+const WASM: &str = "../examples/wasm/git-diff/target/wasm32-wasip2/release/kasane_wasm_git_diff.wasm";
+const KDL: &str = "../examples/wasm/git-diff/kasane-plugin.kdl";
 
 fn fresh_session() -> TestSession {
     let mut s = TestSession::new();

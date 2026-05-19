@@ -1,4 +1,4 @@
-use kasane_plugin_test_utils::TestSession;
+use kasane_renderer_test_utils::TestSession;
 
 #[test]
 fn fluent_chaining_compiles() {

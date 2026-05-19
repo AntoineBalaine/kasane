@@ -1,0 +1,13 @@
+[package]
+name = "kasane-renderer-test-utils"
+edition.workspace = true
+license.workspace = true
+version = "0.1.0"
+description = "Test harness for kasane wasm renderer-plugin integration tests. Distinct from upstream kasane-plugin-sdk-test, which is a mock-host harness for native plugin unit tests at the SDK layer."
+publish = false
+
+[dependencies]
+kasane-wasm = { path = "../kasane-wasm" }
+kasane-core = { path = "../kasane-core" }
+serde_json = "1"
+anyhow = "1"

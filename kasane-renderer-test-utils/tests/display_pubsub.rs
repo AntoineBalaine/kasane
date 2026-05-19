@@ -1,4 +1,4 @@
-use kasane_plugin_test_utils::{TestSession, dirty};
+use kasane_renderer_test_utils::{TestSession, dirty};
 
 const CURSOR_LINE_WASM: &str = "../kasane-wasm/fixtures/cursor-line.wasm";
 const CURSOR_LINE_KDL: &str = "../kasane-wasm/fixtures/cursor-line.kdl";

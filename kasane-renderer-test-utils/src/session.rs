@@ -9,10 +9,8 @@ use std::ops::Range;
 use std::path::Path;
 
 use anyhow::Result;
-use kasane_core::plugin::capability_traits::{DisplayTransform, PubSubMember};
 use kasane_core::plugin::{
-    AppView, ChannelValue, DisplayDirective, Effects, LineAnnotation,
-    PluginBackend, PluginId, TopicBus, TopicId,
+    AppView, ChannelValue, DisplayDirective, Effects, LineAnnotation, PluginId, TopicBus, TopicId,
 };
 use kasane_core::state::DirtyFlags;
 use kasane_wasm::test_support::{AppStateBuilder, default_annotate_context};
@@ -144,10 +142,10 @@ impl TestSession {
         let state = self.state_builder.build();
         let view = AppView::new(&state);
         let plugin = self.plugin_mut();
-        if PluginBackend::has_unified_display(plugin) {
-            PluginBackend::unified_display(plugin, &view)
+        if plugin.has_unified_display() {
+            plugin.unified_display(&view)
         } else {
-            DisplayTransform::display_directives(plugin, &view)
+            plugin.display_directives(&view)
         }
     }
 
@@ -170,12 +168,14 @@ impl TestSession {
     /// `evaluate_pubsub` does for oscillation detection is `pub(crate)`
     /// and skipped here — tests don't need that signal.
     pub fn deliver_subscription(&mut self, topic: &str, values: Vec<ChannelValue>) {
+        let state = self.state_builder.build();
+        let view = AppView::new(&state);
         let mut bus = TopicBus::new();
         let topic_id = TopicId::new(topic.to_string());
         for v in values {
             bus.publish(topic_id.clone(), PluginId("test".into()), v);
         }
-        self.plugin_mut().deliver_subscriptions(&bus);
+        self.plugin_mut().deliver_subscriptions(&bus, &view);
     }
 }
 

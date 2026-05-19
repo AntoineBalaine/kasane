@@ -17,7 +17,7 @@ In your plugin's Cargo.toml:
 
 In `tests/render.rs`:
 
-    use kasane_plugin_test_utils::{TestSession, dirty};
+    use kasane_renderer_test_utils::{TestSession, dirty};
 
     #[test]
     fn renderer_emits_glyph_for_marked_line() {
