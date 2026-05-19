@@ -50,24 +50,37 @@ of by swapping the dummy data source for git invocations.
 1. **Subscription model**: manifest-declared topics, same pattern as
    existing pub/sub. The wasm plugin's kasane-plugin.kdl lists which
    daemon topics it subscribes to; the host wires them.
-2. **Authority granularity**: coarse for the POC. Per-plugin grant of
-   "can talk to daemon X" via a host authority enum entry. Per-channel
-   gating is future work.
-3. **Daemon discovery and lifecycle**: server-daemon-host order.
+2. **Authority granularity**: no plugin authority gating in the POC.
+   The daemon initiates the handshake, the host accepts whatever
+   daemon registers, plugins query whichever daemons are available.
+   We can add per-plugin or per-channel gating later if we ever need
+   to defend against hostile plugins.
+3. **Daemon discovery and lifecycle**: Way A. The daemon listens,
+   the renderer connects outbound to it.
    - User runs a kakrc command (server-side).
-   - The kakrc shells out to start the daemon process.
-   - The daemon, on startup, connects to a kasane-host-managed
-     registration socket and announces itself: name, channels,
-     query-socket path.
-   - The host marks the daemon as available; plugins can now use
-     query_daemon against it.
+   - The kakrc shells out to start the daemon process. The daemon
+     opens its own socket and listens.
+   - The kakrc sets a ui_option like
+     `kasane_poc_daemon_socket=/run/foo.sock`.
+   - The renderer observes the ui_option and connects outbound to
+     that socket. Bidirectional traffic flows over that connection
+     from then on.
+   - Kasane never accepts inbound connections. The daemon owns its
+     own listening surface, same as the lpr daemon today.
 4. **Wire format stress**: dummy data is a record with multiple fields
    (id, kind, message, line_number, optional payload bytes) rather
    than a flat list of strings. Forces the framing and serde to handle
    non-trivial records.
-5. **Primitive name**: `query_daemon` for the request/response RPC,
+5. **Primitive names**: `query_daemon` for the request/response RPC,
    paired with `on_daemon_event` for daemon-pushed events delivered to
    subscribers.
+6. **Rendering target**: a kak scratch buffer (`*poc-items*`), not a
+   wasm-surface sidebar. The POC's primary goal is the daemon channel,
+   not the surface mechanic. The wasm-surface investigation stays out
+   of scope for this POC.
+7. **Error handling**: when a plugin calls query_daemon and the
+   target daemon has died, the host returns an explicit error variant.
+   The plugin pattern-matches and decides how to surface it.
 
 ## Architecture map
 
@@ -198,44 +211,31 @@ Every boundary gets a test, no boundary needs tmux.
 The bulk of the LOC sits in the daemon-side and plugin-side
 boundaries. The CellGrid case is one happy-path assertion.
 
-## Open questions for design discussion
+## Implementation-time questions (not user-blocking)
 
-These need to be decided before or during implementation.
+All five user-blocking design questions were settled in the
+2026-05-19 conversation and are recorded in the "Settled design
+decisions" section above. The following are smaller questions that
+the implementation needs to resolve along the way; they do not
+require user confirmation before starting work.
 
-1. **Surface or scratch buffer for the POC?** Sidebar surface
-   exercises more new infrastructure (and would benefit from the
-   wasm-surface bugs we already started investigating); scratch buffer
-   is faster to get working. The POC's primary goal is the daemon
-   channel, not the surface mechanic, so I lean scratch buffer for
-   now, sidebar surface as a follow-up POC.
-
-2. **Authority enum entry**. The new
-   `PluginAuthority::QueryDaemon { daemon_name }` carries the
-   daemon-name as data, or is a flat variant and the manifest
-   declares which daemons it wants? Flat variant + manifest is
-   simpler; data-carrying variant is more precise.
-
-3. **Subscribe vs poll for events**. Per the conversation we want
+1. **Subscribe vs poll for events**. Per the conversation we want
    both. The subscribe path is on_daemon_event triggered by daemon
    pushes; the poll path is just calling query_daemon repeatedly.
    The POC implements both and the dummy daemon exercises both.
-
-4. **Error handling on disconnect**. If the daemon dies, what does
-   query_daemon return? An error variant the plugin handles, or does
-   the host swallow and return empty? Probably an error variant; the
-   POC's job is to design it.
-
-5. **Registration socket path**. Hard-coded
-   `$XDG_RUNTIME_DIR/kasane-host-<kak_session>.sock`, configurable
-   via env var, or published via ui_option? Probably hard-coded for
-   the POC.
+2. **How the renderer-side observer of the ui_option triggers an
+   outbound connect**. Probably a builtin host module that watches
+   for any ui_option matching `kasane_*_daemon_socket` and opens
+   the connection. Could also be plugin-specific via subscription.
+3. **Where the kakrc puts the daemon's PID** so :poc-stop can kill
+   it. Probably a sibling ui_option `kasane_poc_daemon_pid`. Same
+   pattern lpr uses today.
 
 ## Out of scope for the POC
 
 - Hot-reload of plugins when daemons come and go.
-- Multiple daemons per kasane session.
-- Authority gating beyond a coarse "can this plugin reach any
-  daemon".
+- Multiple daemons of the same name per kasane session.
+- Plugin authority gating. The POC has none.
 - Cross-session daemons (one daemon serving multiple kak sessions).
 - The wasm-surface rendering path. The POC uses a scratch buffer.
 - The full git integration. The POC's dummy data does not pretend
@@ -244,9 +244,9 @@ These need to be decided before or during implementation.
 ## Estimated effort
 
 Two to three days of work assuming the WIT primitive design lands
-cleanly on first iteration. Add one day if the host registration
-socket plumbing surfaces a problem with how kasane's event loop
-handles its own listening sockets (we have not done this before).
+cleanly on first iteration. Add one day if the renderer-side
+observer of the daemon ui_option turns out to need plumbing we have
+not done before.
 
 ## Success criteria
 
