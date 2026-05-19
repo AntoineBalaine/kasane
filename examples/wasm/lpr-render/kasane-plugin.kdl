@@ -7,11 +7,6 @@ handlers {
     // thread-body previews would be returned correctly by the plugin
     // but never rendered (same gotcha hit by git-diff's removed-line view).
     flags "annotator" "content-annotator"
-    // Publishes the focused buffer's threaded-line map so the scrollbar
-    // (and any future consumer) can render stripes without keeping its
-    // own thread state. Payload: Vec<(line, code)> where code is
-    // 0=unresolved, 1=resolved — same shape as git.diff.marks.
-    publish_topics "lpr.threads"
 }
 
 view {

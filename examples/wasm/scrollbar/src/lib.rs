@@ -9,94 +9,6 @@ pub mod thumb;
 #[cfg(target_arch = "wasm32")]
 mod plugin {
     use crate::thumb::{is_thumb_row, row_to_buffer_line, thumb_range};
-    use serde::Deserialize;
-    use std::collections::HashMap;
-
-    // ---- lpr.threads decoder ---------------------------------------
-    // We can't subscribe to lpr_render's pubsub from here (the host
-    // routing isn't reliable across plugin pairs yet), so we read the
-    // same ui_option lpr_render reads — `kasane_lpr_threads` — and
-    // extract per-line marks for the focused buffer. Cost: parsing
-    // the JSON twice (once by lpr_render, once here). Cheap; runs
-    // only on ui_options dirty, value cached as state.lpr_marks.
-
-    #[derive(Debug, Default, Deserialize)]
-    struct ThreadsPayload {
-        #[serde(default)]
-        threads_by_file: HashMap<String, Vec<ThreadEntry>>,
-    }
-
-    #[derive(Debug, Deserialize)]
-    struct ThreadEntry {
-        start_line: u32,
-        end_line: u32,
-        side: String,
-        state: String,
-    }
-
-    enum BufferSide { New, Old }
-
-    fn resolve_path<'a>(buffile: &'a str, repo_root: &str) -> Option<(&'a str, BufferSide)> {
-        if let Some(rest) = buffile.strip_prefix("*lpr-base:") {
-            return rest.strip_suffix('*').map(|p| (p, BufferSide::Old));
-        }
-        if repo_root.is_empty() { return None; }
-        let rest = buffile.strip_prefix(repo_root)?;
-        let rel = rest.trim_start_matches('/');
-        if rel.is_empty() { None } else { Some((rel, BufferSide::New)) }
-    }
-
-    fn parse_threads(raw: &str) -> ThreadsPayload {
-        if raw.is_empty() { return ThreadsPayload::default(); }
-        use base64::Engine;
-        if let Ok(decoded) = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(raw.as_bytes()) {
-            if let Ok(text) = std::str::from_utf8(&decoded) {
-                if let Ok(p) = serde_json::from_str(text) {
-                    return p;
-                }
-            }
-        }
-        serde_json::from_str(raw).unwrap_or_default()
-    }
-
-    /// Extract per-line thread marks for the focused buffer. Each line
-    /// covered by a thread yields a (line, code) entry where code is
-    /// 0=unresolved, 1=resolved. If multiple threads overlap a line
-    /// and any is unresolved, the line gets the unresolved code.
-    fn extract_lpr_marks(raw: &str, buffer_path: &str, repo_root: &str) -> Vec<(u32, u8)> {
-        let Some((rel, side)) = resolve_path(buffer_path, repo_root) else {
-            return vec![];
-        };
-        let payload = parse_threads(raw);
-        let Some(entries) = payload.threads_by_file.get(rel) else {
-            return vec![];
-        };
-        let side_str = match side {
-            BufferSide::New => "new",
-            BufferSide::Old => "old",
-        };
-        let mut by_line: HashMap<u32, u8> = HashMap::new();
-        for t in entries {
-            if t.side != side_str { continue; }
-            let code: u8 = match t.state.as_str() {
-                "unresolved" => 0,
-                "resolved" => 1,
-                _ => continue,
-            };
-            for line in t.start_line..=t.end_line {
-                let cur = by_line.get(&line).copied();
-                by_line.insert(line, match (cur, code) {
-                    (None, c) => c,
-                    (Some(0), _) | (_, 0) => 0,
-                    (Some(c), _) => c,
-                });
-            }
-        }
-        let mut marks: Vec<(u32, u8)> = by_line.into_iter().collect();
-        marks.sort_by_key(|(l, _)| *l);
-        marks
-    }
-    // ---- end lpr.threads decoder -----------------------------------
 
     /// Glyph rendered for thumb cells. Single-cell-wide.
     const THUMB_GLYPH: &str = "┃";
@@ -115,14 +27,6 @@ mod plugin {
     const MARK_ADDED: u8 = 0;
     const MARK_MODIFIED: u8 = 1;
     const MARK_DELETION: u8 = 2;
-
-    /// Codes published by lpr_render on `lpr.threads`. Same shape as
-    /// git.diff.marks. Threads always render on top of diff marks
-    /// (precedence below) — a comment is a stronger signal of where
-    /// the user wants their attention than the mere existence of a
-    /// changed line.
-    const THREAD_UNRESOLVED: u8 = 0;
-    const THREAD_RESOLVED: u8 = 1;
 
     /// For each row in the bar, return the mark code with highest
     /// severity that overlaps any line that row represents. Severity:
@@ -162,38 +66,6 @@ mod plugin {
         best
     }
 
-    /// Same row→mark resolution for thread marks. Precedence:
-    /// unresolved > resolved (open conversations beat closed ones).
-    fn row_thread(
-        row: u16,
-        bar_height: u16,
-        total_lines: u32,
-        marks: &[(u32, u8)],
-    ) -> Option<u8> {
-        if bar_height == 0 || total_lines == 0 || marks.is_empty() {
-            return None;
-        }
-        let total = total_lines as u64;
-        let bar = bar_height as u64;
-        let row_lines_start = (row as u64 * total / bar) as u32;
-        let row_lines_end = ((row as u64 + 1) * total / bar) as u32;
-        let row_lines_end = row_lines_end.max(row_lines_start + 1);
-        let mut best: Option<u8> = None;
-        for (line, code) in marks {
-            // Marks are 1-indexed (publisher convention); subtract 1
-            // to match the 0-indexed row_lines range.
-            let line0 = line.saturating_sub(1);
-            if line0 >= row_lines_start && line0 < row_lines_end {
-                best = Some(match (best, *code) {
-                    (None, c) => c,
-                    (Some(THREAD_UNRESOLVED), _) | (_, THREAD_UNRESOLVED) => THREAD_UNRESOLVED,
-                    (Some(c), _) => c,
-                });
-            }
-        }
-        best
-    }
-
     kasane_plugin_sdk::define_plugin! {
         manifest: "kasane-plugin.kdl",
 
@@ -215,41 +87,6 @@ mod plugin {
             // Sorted (line, mark_code) pairs received via pub/sub from
             // the git-diff plugin. Empty when git-diff hasn't published.
             diff_marks: Vec<(u32, u8)> = Vec::new(),
-            // Raw kasane_lpr_threads payload (URL-safe-base64 JSON
-            // written by the local-pr-review kakrc). Empty until a
-            // review is active.
-            #[bind(
-                host_state::get_ui_option("kasane_lpr_threads").unwrap_or_default(),
-                on: dirty::OPTIONS
-            )]
-            raw_lpr_threads: String = String::new(),
-
-            #[bind(
-                host_state::get_ui_option("kasane_lpr_repo_root").unwrap_or_default(),
-                on: dirty::OPTIONS
-            )]
-            lpr_repo_root: String = String::new(),
-
-            #[bind(host_state::get_buffer_file_path().unwrap_or_default(), on: dirty::OPTIONS)]
-            buffer_path: String = String::new(),
-
-            // Computed in on_state_changed from the three above. Same
-            // shape as diff_marks for parallel rendering.
-            lpr_marks: Vec<(u32, u8)> = Vec::new(),
-        },
-
-        on_state_changed_effects(flags) {
-            let _ = flags;
-            state.lpr_marks = extract_lpr_marks(
-                &state.raw_lpr_threads,
-                &state.buffer_path,
-                &state.lpr_repo_root,
-            );
-            KakouneSideEffects {
-                redraw: 0,
-                commands: vec![],
-                scroll_plans: vec![],
-            }
         },
 
         slots {
@@ -283,12 +120,6 @@ mod plugin {
                 let added_bg = if is_dark_background() { rgb(40, 80, 50) } else { rgb(200, 235, 200) };
                 let modified_bg = if is_dark_background() { rgb(90, 70, 30) } else { rgb(240, 220, 170) };
                 let deletion_bg = if is_dark_background() { rgb(90, 40, 40) } else { rgb(240, 200, 200) };
-                // Thread stripes — distinct from diff colors so a row
-                // tinted by both doesn't blend ambiguously. Threads
-                // take precedence (drawn after diff marks): a comment
-                // is a stronger "look here" signal than a changed line.
-                let unresolved_bg = if is_dark_background() { rgb(60, 60, 130) } else { rgb(195, 200, 240) };
-                let resolved_bg = if is_dark_background() { rgb(50, 50, 70) } else { rgb(220, 220, 235) };
 
                 let mut entries: Vec<FlexEntry> = Vec::with_capacity(bar_height as usize);
                 for row in 0..bar_height {
@@ -304,19 +135,12 @@ mod plugin {
                     } else {
                         if is_dark_background() { rgb(45, 45, 55) } else { rgb(225, 225, 235) }
                     };
-                    let bg_brush: Option<Brush> = row_thread(row, bar_height, state.total_lines, &state.lpr_marks)
+                    let bg_brush: Option<Brush> = row_mark(row, bar_height, state.total_lines, &state.diff_marks)
                         .map(|code| match code {
-                            THREAD_UNRESOLVED => unresolved_bg,
-                            THREAD_RESOLVED => resolved_bg,
-                            _ => unresolved_bg,
-                        })
-                        .or_else(|| {
-                            row_mark(row, bar_height, state.total_lines, &state.diff_marks).map(|code| match code {
-                                MARK_ADDED => added_bg,
-                                MARK_MODIFIED => modified_bg,
-                                MARK_DELETION => deletion_bg,
-                                _ => added_bg,
-                            })
+                            MARK_ADDED => added_bg,
+                            MARK_MODIFIED => modified_bg,
+                            MARK_DELETION => deletion_bg,
+                            _ => added_bg,
                         });
                     let st = match bg_brush {
                         Some(bg) => style_with(fg_brush, bg),
@@ -370,11 +194,10 @@ mod plugin {
         },
 
         impl {
-            /// Route topic payloads into the matching state slot. Two
-            /// topics now: `git.diff.marks` (additions/modifications/
-            /// deletions from git-diff) and `lpr.threads` (commented
-            /// lines from lpr_render). Last value wins per topic; the
-            /// state is replaced wholesale on each publish.
+            /// Route topic payloads into the matching state slot.
+            /// One topic: `git.diff.marks` (additions/modifications/
+            /// deletions from git-diff). Last value wins; the state
+            /// is replaced wholesale on each publish.
             fn on_subscription(topic: String, values: Vec<ChannelValue>) -> KakouneSideEffects {
                 let no_op = KakouneSideEffects {
                     redraw: 0,
