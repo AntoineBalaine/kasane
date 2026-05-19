@@ -431,6 +431,34 @@ Key points:
 - `publish_value()` returns `None` to skip publishing for a given frame
 - `on_subscription()` receives all published values for the subscribed topic
 
+### Why the macro routing matters (silent-no-op trap)
+
+`publish_value` and `on_subscription` are the only WIT exports a plugin
+author defines that the `define_plugin!` macro routes through a
+dedicated path into the Guest trait implementation. They are extracted
+from the user `impl { ... }` block via a `GUEST_EXPORT_METHODS` list in
+`kasane-plugin-sdk-macros/src/define_plugin.rs`, then emitted alongside
+the macro-generated `#on_init_method`, `#annotate_method`, and friends
+inside `impl Guest for __KasanePlugin`.
+
+If that routing is missing or removed, the user-written
+`publish_value` and `on_subscription` functions end up as inherent
+methods on the generated state struct (`__KasanePluginState`) where
+nothing calls them, and the macro's `generate_defaults` pass fills in
+stub Guest exports that return `None` / empty `KakouneSideEffects`.
+The host then sees the plugin publishing nothing and ignoring every
+subscription delivery, regardless of what the source code looks like.
+No error is logged: the WIT call succeeds, the returned value is
+simply the stub's empty default.
+
+This was the failure mode of an entire branch's wasm pub/sub stack
+until the routing was reinstated in 2026-05-19. If you ever see a
+plugin's pub/sub silently produce empty results with no error in
+`KASANE_LOG`, check first that the `GUEST_EXPORT_METHODS` list in
+the SDK macro still contains `"publish_value"` and `"on_subscription"`
+and that the Guest impl block still includes `#publish_value_method`
+and `#on_subscription_method`.
+
 ## Cell Decoration (Render Ornaments)
 
 Apply per-cell face styling (highlights, markers) via `render_ornaments()`.
