@@ -2760,6 +2760,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kasane-poc-daemon"
+version = "0.0.1"
+dependencies = [
+ "anyhow",
+ "kasane-poc-protocol",
+ "postcard",
+ "serde",
+]
+
+[[package]]
 name = "kasane-poc-protocol"
 version = "0.0.1"
 dependencies = [

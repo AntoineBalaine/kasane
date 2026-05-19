@@ -1,0 +1,19 @@
+[package]
+name = "kasane-poc-daemon"
+version = "0.0.1"
+edition.workspace = true
+license.workspace = true
+description = "Dummy daemon for the daemon-plugin POC. Serves ItemsList queries and broadcasts Tick events."
+
+[[bin]]
+name = "kasane-poc-daemon"
+path = "src/main.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+serde = { workspace = true }
+postcard = { workspace = true }
+kasane-poc-protocol = { path = "../kasane-poc-protocol" }
