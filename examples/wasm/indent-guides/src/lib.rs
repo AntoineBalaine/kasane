@@ -125,12 +125,11 @@ mod plugin {
             };
             let space_style = default_style();
 
+            // Host invariant INV-INLINE-1: ops must be sorted by sort_key,
+            // which orders Insert (variant 0) before Hide (variant 1) at the
+            // same byte position. Emit Insert first per edit to satisfy it.
             let mut ops: Vec<InlineOp> = Vec::with_capacity(plan.len() * 2);
             for edit in &plan {
-                ops.push(InlineOp::HideRange(HideRangeOp {
-                    start: edit.byte_start,
-                    end: edit.byte_end,
-                }));
                 let mut atoms: Vec<Atom> = Vec::with_capacity(edit.cells.len());
                 for cell in &edit.cells {
                     if cell.is_guide {
@@ -150,6 +149,10 @@ mod plugin {
                 ops.push(InlineOp::Insert(InsertOp {
                     at: edit.byte_start,
                     content: atoms,
+                }));
+                ops.push(InlineOp::HideRange(HideRangeOp {
+                    start: edit.byte_start,
+                    end: edit.byte_end,
                 }));
             }
 
