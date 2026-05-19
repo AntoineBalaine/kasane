@@ -1870,6 +1870,43 @@ interface host-state {
     /// false case as a no-op rather than emit values the backend
     /// cannot render.
     backend-supports-sub-cell-spacing: func() -> bool;
+
+    // --- Daemon query channel (POC for the daemon-plugin architecture) ---
+    //
+    // Plugins call `query-daemon` to send a synchronous request to a
+    // registered background daemon and receive its response. The host
+    // routes the bytes over a unix socket the daemon owns; the
+    // plugin only sees the bytes. Pairs with the `on-daemon-event`
+    // Guest export which fires when the daemon pushes a subscription
+    // event the plugin's manifest declared interest in.
+    //
+    // `daemon-name` is the daemon's registration name (e.g. "poc",
+    // "git"). The host maintains the name → socket mapping via
+    // ui_options the kakrc publishes when it spawns a daemon. If no
+    // daemon by that name is registered, returns `daemon-not-found`.
+    // If the daemon is registered but the socket is broken (process
+    // died, connection reset), returns `daemon-disconnected`.
+
+    /// Send a request to a registered daemon and block until it
+    /// responds. The request and response are opaque byte payloads
+    /// the plugin and daemon agree on out of band (typically via a
+    /// shared protocol crate).
+    query-daemon: func(daemon-name: string, request: list<u8>) -> result<list<u8>, query-daemon-error>;
+
+    /// Error variants for `query-daemon`.
+    variant query-daemon-error {
+        /// No daemon registered with that name. Either the kakrc has
+        /// not run the daemon's start command yet, or the daemon name
+        /// is misspelled.
+        daemon-not-found,
+        /// The daemon was registered but the connection to it failed.
+        /// The plugin should surface this to the user; the host has
+        /// already dropped the registration.
+        daemon-disconnected(string),
+        /// The daemon returned an internal error rather than a
+        /// successful response. Payload is a daemon-supplied message.
+        daemon-error(string),
+    }
 }
 
 /// Host-provided functions for building Element trees.
@@ -2230,6 +2267,18 @@ interface plugin-api {
     /// callback would create the same re-entrance pressure as
     /// state-changed and is rejected at the type level.
     on-subscription: func(topic: string, values: list<channel-value>) -> kakoune-side-effects;
+
+    /// Daemon-pushed event delivery handler. Counterpart to the
+    /// `query-daemon` import: when the plugin's manifest declares
+    /// `daemon-subscriptions` and the named daemon pushes a matching
+    /// event, the host invokes this handler with the daemon name,
+    /// the channel name, and the opaque event bytes. Plugins decode
+    /// the payload using the same protocol crate they encoded
+    /// requests with for the corresponding daemon. Tier-1 effects
+    /// only — process spawn from a daemon push would have the same
+    /// re-entrance pressure as on-subscription and is rejected at
+    /// the type level for the same reason.
+    on-daemon-event: func(daemon-name: string, channel: string, payload: list<u8>) -> kakoune-side-effects;
 
     // --- v0.23.0: handler declaration ---
 

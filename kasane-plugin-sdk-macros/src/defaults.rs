@@ -116,6 +116,7 @@ fn known_guest_methods() -> std::collections::HashSet<&'static str> {
         "display",
         "publish_value",
         "on_subscription",
+        "on_daemon_event",
         "persist_state",
         "restore_state",
         "paint_inline_box",
@@ -685,6 +686,15 @@ pub(crate) fn generate_defaults(
         "on_subscription",
         quote! {
             fn on_subscription(_topic: String, _values: Vec<ChannelValue>) -> KakouneSideEffects {
+                KakouneSideEffects::default()
+            }
+        }
+    );
+
+    add_default!(
+        "on_daemon_event",
+        quote! {
+            fn on_daemon_event(_daemon_name: String, _channel: String, _payload: Vec<u8>) -> KakouneSideEffects {
                 KakouneSideEffects::default()
             }
         }

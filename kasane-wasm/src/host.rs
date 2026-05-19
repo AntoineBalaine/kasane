@@ -743,6 +743,17 @@ impl bindings::kasane::plugin::host_state::Host for HostState {
     fn is_dragging(&mut self) -> bool {
         self.is_dragging
     }
+
+    /// Forward a plugin's daemon query through the host's daemon
+    /// registry. POC stub: returns DaemonNotFound until the registry
+    /// is wired in step 4 of the daemon-plugin POC.
+    fn query_daemon(
+        &mut self,
+        _daemon_name: String,
+        _request: Vec<u8>,
+    ) -> Result<Vec<u8>, bindings::kasane::plugin::host_state::QueryDaemonError> {
+        Err(bindings::kasane::plugin::host_state::QueryDaemonError::DaemonNotFound)
+    }
 }
 
 // ---------------------------------------------------------------------------
