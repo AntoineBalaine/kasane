@@ -80,6 +80,22 @@ define-command poc-refresh \
     }
 }
 
+# :poc--render-from-file — internal helper called by the wasm plugin
+# after it has written the latest items to /tmp/poc-items-text. The
+# plugin cannot directly populate a kak buffer (no plugin-side write
+# primitive), so it produces the file via %sh{} heredoc and asks
+# the kakrc to swap it into the *poc-items* scratch buffer.
+define-command -hidden poc--render-from-file %{
+    evaluate-commands -try-client %opt{poc_main_client} %{
+        try %{ edit -scratch '*poc-items*' }
+        set-option buffer readonly false
+        execute-keys '%<a-x>'
+        try %{ execute-keys -draft '%d' }
+        try %{ execute-keys '!cat /tmp/poc-items-text<ret>' }
+        set-option buffer readonly true
+    }
+}
+
 # :poc-set-count <n> — change how many items the next :poc-refresh
 # asks for.
 define-command -params 1 poc-set-count \
