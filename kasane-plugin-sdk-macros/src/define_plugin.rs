@@ -191,7 +191,6 @@ pub(crate) fn define_plugin_impl(
     const GUEST_EXPORT_METHODS: &[&str] = &[
         "publish_value",
         "on_subscription",
-        "on_daemon_event",
     ];
     let (guest_export_methods, user_impl_methods): (Vec<&ImplItemFn>, Vec<&ImplItemFn>) = def
         .impl_block
@@ -213,7 +212,6 @@ pub(crate) fn define_plugin_impl(
     };
     let publish_value_method = pick_guest_export("publish_value");
     let on_subscription_method = pick_guest_export("on_subscription");
-    let on_daemon_event_method = pick_guest_export("on_daemon_event");
 
     let state_tokens = if let Some(ref state_def) = def.state {
         let fields: Vec<_> = state_def
@@ -946,7 +944,6 @@ pub(crate) fn define_plugin_impl(
             #persist_methods
             #publish_value_method
             #on_subscription_method
-            #on_daemon_event_method
         }
 
         export!(__KasanePlugin);

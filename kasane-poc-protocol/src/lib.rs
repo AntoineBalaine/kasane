@@ -6,19 +6,22 @@
 //!   `DaemonEnvelope` are the framing envelopes the host reads and
 //!   writes when relaying between a plugin and a daemon. Envelopes
 //!   carry opaque payload bytes plus correlation metadata
-//!   (`request_id`) or routing metadata (`channel`). The host never
-//!   looks inside the payload.
+//!   (`request_id`). The host never looks inside the payload.
 //!
-//! - **Payload layer** (daemon/plugin-aware). `HostRequest`,
-//!   `DaemonResponse`, and `DaemonEvent` are the typed messages a
-//!   particular daemon and its consumer plugins agree on. They are
-//!   serialised into the envelope's payload bytes by the daemon and
-//!   plugin sides; the host only relays the bytes.
+//! - **Payload layer** (daemon/plugin-aware). `HostRequest` and
+//!   `DaemonResponse` are the typed messages a particular daemon
+//!   and its consumer plugins agree on. They are serialised into
+//!   the envelope's payload bytes by the daemon and plugin sides;
+//!   the host only relays the bytes.
+//!
+//! The architecture is pull-only on the daemon-plugin axis (decided
+//! 2026-05-20). The daemon never pushes events directly to plugins;
+//! it signals state changes via `kak -p $kak_session` and kak's
+//! event fan-out reaches the plugin via its existing
+//! `on_state_changed` observation path.
 //!
 //! Encoding: postcard on the wire. Framing: 4-byte little-endian
-//! length prefix on each envelope, kept simple for the POC. Real
-//! deployments may want COBS framing for self-synchronisation on a
-//! noisy stream.
+//! length prefix on each envelope, kept simple for the POC.
 
 use std::io::{Read, Write};
 
@@ -42,10 +45,6 @@ pub enum HostEnvelope {
         /// HostRequest type.
         payload: Vec<u8>,
     },
-    /// Subscribe to a daemon-pushed event channel.
-    Subscribe { channel: String },
-    /// Unsubscribe from a previously-subscribed channel.
-    Unsubscribe { channel: String },
 }
 
 /// daemon → host envelope. The daemon writes these. Payload bytes
@@ -58,13 +57,6 @@ pub enum DaemonEnvelope {
     Response {
         request_id: u32,
         /// Opaque response payload.
-        payload: Vec<u8>,
-    },
-    /// Daemon-pushed event for a subscribed channel. Payload bytes
-    /// are the daemon's encoded DaemonEvent.
-    Event {
-        channel: String,
-        /// Opaque event payload.
         payload: Vec<u8>,
     },
     /// Daemon → host log line, surfaced via tracing.
@@ -110,14 +102,6 @@ pub enum HostRequest {
 pub enum DaemonResponse {
     Items(Vec<Item>),
     Error { message: String },
-}
-
-/// daemon → host payload pushed without a request. Encoded into
-/// `DaemonEnvelope::Event.payload`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum DaemonEvent {
-    /// Channel name: `items.events`.
-    Tick { ts: u64, counter: u32 },
 }
 
 // ---------------------------------------------------------------------------
@@ -203,29 +187,4 @@ mod tests {
         assert_eq!(envelope, decoded);
     }
 
-    #[test]
-    fn round_trip_daemon_envelope_event() {
-        let inner = DaemonEvent::Tick {
-            ts: 1_700_000_000,
-            counter: 3,
-        };
-        let inner_bytes = encode_payload(&inner).unwrap();
-        let envelope = DaemonEnvelope::Event {
-            channel: "items.events".into(),
-            payload: inner_bytes,
-        };
-        let bytes = postcard::to_allocvec(&envelope).unwrap();
-        let decoded: DaemonEnvelope = postcard::from_bytes(&bytes).unwrap();
-        assert_eq!(envelope, decoded);
-    }
-
-    #[test]
-    fn round_trip_subscribe() {
-        let envelope = HostEnvelope::Subscribe {
-            channel: "items.events".into(),
-        };
-        let bytes = postcard::to_allocvec(&envelope).unwrap();
-        let decoded: HostEnvelope = postcard::from_bytes(&bytes).unwrap();
-        assert_eq!(envelope, decoded);
-    }
 }

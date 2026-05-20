@@ -11,9 +11,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use kasane_poc_daemon::{serve, socket_path, synthetic_items};
-use kasane_poc_protocol::{
-    DaemonEvent, DaemonResponse, HostRequest, decode_payload, encode_payload,
-};
+use kasane_poc_protocol::{DaemonResponse, HostRequest, decode_payload, encode_payload};
 use kasane_wasm::daemon_registry::{QueryError, ensure_registered_from_ui_options, global};
 
 static COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -81,39 +79,6 @@ fn query_unknown_daemon_returns_not_found() {
     match result {
         Err(QueryError::NotFound) => {}
         other => panic!("expected NotFound, got {other:?}"),
-    }
-}
-
-#[test]
-fn subscribe_then_drain_yields_tick_payload() {
-    let (_session, sock) = start_daemon();
-    let name = unique_daemon_name();
-    let mut opts = HashMap::new();
-    opts.insert(format!("kasane_{name}_daemon_socket"), sock);
-    ensure_registered_from_ui_options(&opts);
-
-    let registry = global();
-    registry.subscribe(&name, "items.events").unwrap();
-
-    // The broadcaster ticks every two seconds. Wait up to five.
-    let deadline = Instant::now() + Duration::from_secs(5);
-    let events = loop {
-        let drained = registry.drain_events(&name);
-        if !drained.is_empty() {
-            break drained;
-        }
-        if Instant::now() >= deadline {
-            panic!("no tick received within 5s");
-        }
-        thread::sleep(Duration::from_millis(100));
-    };
-    assert!(events.iter().any(|(c, _)| c == "items.events"));
-    let (_, payload) = events.into_iter().next().unwrap();
-    let event: DaemonEvent = decode_payload(&payload).unwrap();
-    match event {
-        DaemonEvent::Tick { counter, .. } => {
-            assert!(counter < 10);
-        }
     }
 }
 

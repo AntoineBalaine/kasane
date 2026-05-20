@@ -17,11 +17,11 @@
 #[cfg(target_arch = "wasm32")]
 mod plugin {
     use crate::plugin::host_state::QueryDaemonError;
-    use kasane_poc_protocol::{DaemonEvent, DaemonResponse, HostRequest, decode_payload, encode_payload};
+    use kasane_poc_protocol::{DaemonResponse, HostRequest, decode_payload, encode_payload};
 
-    /// Format the item list (and latest tick counter) as the contents
-    /// of the `*poc-items*` buffer.
-    fn format_buffer(items: &[kasane_poc_protocol::Item], last_tick: u32) -> String {
+    /// Format the item list as the contents of the `*poc-items*`
+    /// buffer.
+    fn format_buffer(items: &[kasane_poc_protocol::Item]) -> String {
         let mut out = String::new();
         if items.is_empty() {
             out.push_str("(no items)\n");
@@ -37,7 +37,7 @@ mod plugin {
                 ));
             }
         }
-        out.push_str(&format!("\n-- last tick: {last_tick} --\n"));
+        out.push_str(&format!("\n-- {} items --\n", items.len()));
         out
     }
 
@@ -79,7 +79,6 @@ mod plugin {
             item_count: u32 = 5,
 
             items: Vec<kasane_poc_protocol::Item> = Vec::new(),
-            last_tick: u32 = 0,
             last_seen_refresh: String = String::new(),
         },
 
@@ -156,7 +155,7 @@ mod plugin {
                 }
             }
 
-            let buffer_text = format_buffer(&state.items, state.last_tick);
+            let buffer_text = format_buffer(&state.items);
             let cmd = build_render_command(&buffer_text);
             KakouneSideEffects {
                 redraw: 0,
@@ -165,34 +164,5 @@ mod plugin {
             }
         },
 
-        impl {
-            /// Daemon-pushed Tick events update the local counter. We
-            /// do NOT re-render the buffer on every tick (every 2s);
-            /// the counter is rendered into the buffer footer on the
-            /// next refresh.
-            fn on_daemon_event(daemon_name: String, channel: String, payload: Vec<u8>) -> KakouneSideEffects {
-                if daemon_name != "poc" || channel != "items.events" {
-                    return KakouneSideEffects {
-                        redraw: 0,
-                        commands: vec![],
-                        scroll_plans: vec![],
-                    };
-                }
-                if let Ok(DaemonEvent::Tick { counter, .. }) =
-                    decode_payload::<DaemonEvent>(&payload)
-                {
-                    STATE.with(|s| {
-                        let mut st = s.borrow_mut();
-                        st.last_tick = counter;
-                        st.bump_generation();
-                    });
-                }
-                KakouneSideEffects {
-                    redraw: 0,
-                    commands: vec![],
-                    scroll_plans: vec![],
-                }
-            }
-        },
     }
 }

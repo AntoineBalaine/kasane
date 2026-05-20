@@ -2268,18 +2268,6 @@ interface plugin-api {
     /// state-changed and is rejected at the type level.
     on-subscription: func(topic: string, values: list<channel-value>) -> kakoune-side-effects;
 
-    /// Daemon-pushed event delivery handler. Counterpart to the
-    /// `query-daemon` import: when the plugin's manifest declares
-    /// `daemon-subscriptions` and the named daemon pushes a matching
-    /// event, the host invokes this handler with the daemon name,
-    /// the channel name, and the opaque event bytes. Plugins decode
-    /// the payload using the same protocol crate they encoded
-    /// requests with for the corresponding daemon. Tier-1 effects
-    /// only — process spawn from a daemon push would have the same
-    /// re-entrance pressure as on-subscription and is rejected at
-    /// the type level for the same reason.
-    on-daemon-event: func(daemon-name: string, channel: string, payload: list<u8>) -> kakoune-side-effects;
-
     // --- v0.23.0: handler declaration ---
 
     /// Declare which handlers this plugin implements, as a

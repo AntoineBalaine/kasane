@@ -11,9 +11,10 @@
 //! `DaemonRegistry::query`, which sends the request to the
 //! corresponding daemon and blocks on the matching response.
 //!
-//! The registry also reads daemon-pushed events (currently delivered
-//! into a per-daemon inbound queue; the on_daemon_event delivery
-//! into plugins lands in a later POC step).
+//! Pull-only on the daemon-plugin axis (decided 2026-05-20). Daemons
+//! that want to notify plugins of state changes do so by writing
+//! into `kak -p $kak_session`; kak's event fan-out reaches the host
+//! via the existing on_state_changed observation path.
 //!
 //! Singleton: there is one registry per kasane process, accessed via
 //! `global()`. Per-plugin HostState instances all share the same
@@ -27,7 +28,7 @@ use std::sync::{Arc, LazyLock, Mutex, RwLock};
 use std::thread;
 use std::time::Duration;
 
-use crossbeam_channel::{Receiver, Sender, bounded, unbounded};
+use crossbeam_channel::{Sender, bounded};
 use kasane_poc_protocol::{DaemonEnvelope, HostEnvelope, read_frame, write_frame};
 
 /// Error variants returned to plugins from `query_daemon`.
@@ -52,13 +53,6 @@ struct DaemonConn {
     next_request_id: AtomicU32,
     /// Outstanding requests waiting for their response.
     pending: Mutex<HashMap<u32, Sender<Result<Vec<u8>, QueryError>>>>,
-    /// Daemon-pushed events for any subscribed channel. Each entry
-    /// is (channel, opaque payload bytes); the host delivers these to
-    /// plugins' on_daemon_event in a later POC step.
-    event_inbox: Sender<(String, Vec<u8>)>,
-    /// Receiver side of `event_inbox`, exposed so the host can drain
-    /// pending events on each tick.
-    event_outbox: Receiver<(String, Vec<u8>)>,
 }
 
 /// Process-global daemon registry. Cheaply cloned (Arc internally).
@@ -107,13 +101,10 @@ impl DaemonRegistry {
             .map_err(|e| QueryError::Disconnected(format!("clone {path:?}: {e}")))?;
         let reader = stream;
 
-        let (event_tx, event_rx) = unbounded();
         let conn = Arc::new(DaemonConn {
             writer: Mutex::new(writer),
             next_request_id: AtomicU32::new(1),
             pending: Mutex::new(HashMap::new()),
-            event_inbox: event_tx,
-            event_outbox: event_rx,
         });
 
         // Spawn the reader thread. It owns the reader half and routes
@@ -162,40 +153,6 @@ impl DaemonRegistry {
             .map_err(|_| QueryError::Disconnected("response timeout".to_string()))?
     }
 
-    /// Drain pending events for a daemon. Returns each (channel,
-    /// opaque payload bytes) pair the daemon pushed since the last
-    /// drain. The host delivers these into plugins' on_daemon_event
-    /// in a later POC step.
-    pub fn drain_events(&self, name: &str) -> Vec<(String, Vec<u8>)> {
-        let r = self.inner.read().unwrap();
-        let Some(conn) = r.get(name) else {
-            return vec![];
-        };
-        let mut out = Vec::new();
-        while let Ok(event) = conn.event_outbox.try_recv() {
-            out.push(event);
-        }
-        out
-    }
-
-    /// Send a Subscribe envelope to the named daemon.
-    pub fn subscribe(&self, name: &str, channel: &str) -> Result<(), QueryError> {
-        let conn = {
-            let r = self.inner.read().unwrap();
-            match r.get(name) {
-                Some(c) => Arc::clone(c),
-                None => return Err(QueryError::NotFound),
-            }
-        };
-        let envelope = HostEnvelope::Subscribe {
-            channel: channel.to_string(),
-        };
-        let mut w = conn.writer.lock().unwrap();
-        write_frame(&mut *w, &envelope)
-            .map_err(|e| QueryError::Disconnected(format!("write subscribe: {e}")))?;
-        Ok(())
-    }
-
     /// Returns the names of all currently registered daemons.
     pub fn registered_names(&self) -> Vec<String> {
         self.inner.read().unwrap().keys().cloned().collect()
@@ -237,9 +194,6 @@ fn reader_loop(name: String, mut reader: UnixStream, conn: Arc<DaemonConn>) {
                             "daemon error with no matching pending request: {message}"
                         );
                     }
-                }
-                DaemonEnvelope::Event { channel, payload } => {
-                    let _ = conn.event_inbox.send((channel, payload));
                 }
                 DaemonEnvelope::Log { message } => {
                     tracing::info!(daemon = %name, "daemon log: {message}");
