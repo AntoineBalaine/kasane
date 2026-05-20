@@ -1,0 +1,12 @@
+# Scooter config — kakoune integration via kak-edit-from-scooter wrapper.
+#
+# When the user presses `e` on a search result, scooter substitutes %file
+# and %line then shells out. The wrapper sends the edit command into the
+# running kak session via `kak -p`.
+#
+# exit = false keeps scooter alive after opening the file so the user
+# can navigate to the next result without re-running the search.
+
+[editor_open]
+command = '/home/claude/.local/bin/kak-edit-from-scooter "%file" "%line"'
+exit = false

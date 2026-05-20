@@ -1,0 +1,59 @@
+#!/bin/sh
+# kak-edit-from-scooter — bridge for scooter's editor_open hook.
+#
+# Scooter substitutes %file and %line before running this command.
+# We then talk to a running kak session via `kak -p` to open the file.
+#
+# Session discovery, in order:
+#   1. $KAK_SESSION env var (set it when launching scooter from kak's vicinity)
+#   2. `kak -l` listing if exactly one session is alive
+#   3. fail
+#
+# Client routing:
+#   If $KAK_CLIENT is set, route the edit to that specific client window
+#   so the file opens in the same kakoune client the user came from.
+#   Otherwise the command lands in whichever client kak picks (typically
+#   the most recently focused one).
+
+set -eu
+
+if [ "$#" -lt 1 ]; then
+    echo "usage: $(basename "$0") <file> [line]" >&2
+    exit 2
+fi
+
+file=$1
+line=${2:-1}
+
+# Scooter passes paths relative to its own cwd. The kak session may have
+# a different cwd (kasane was likely started from somewhere else), and
+# `:edit` resolves relative paths against the kak session's cwd. Resolve
+# to an absolute path here while we still know scooter's cwd.
+file=$(realpath -- "$file")
+
+session=${KAK_SESSION:-}
+if [ -z "$session" ]; then
+    sessions=$(kak -l 2>/dev/null || true)
+    n=$(printf '%s\n' "$sessions" | sed '/^$/d' | wc -l)
+    if [ "$n" -eq 1 ]; then
+        session=$(printf '%s' "$sessions")
+    else
+        echo "kak-edit-from-scooter: ambiguous kak session ($n alive). Set KAK_SESSION." >&2
+        exit 1
+    fi
+fi
+
+# Build the kak command. Use %{...} bracket-string quoting so paths with
+# spaces or single quotes survive. Caveat: paths containing literal '}'
+# would still break — extremely rare in source trees.
+#
+# A -client target is required: `kak -p` sends to the daemon context, and
+# `:edit` without a client has no window to surface the buffer in (file
+# loads but the user sees nothing change). Default to "client0" since
+# that's what kasane names its first client; user can override via
+# $KAK_CLIENT if running multiple clients per session.
+client=${KAK_CLIENT:-client0}
+
+printf 'evaluate-commands -client %s edit -existing %%{%s} %s\n' \
+    "$client" "$file" "$line" \
+    | kak -p "$session"
