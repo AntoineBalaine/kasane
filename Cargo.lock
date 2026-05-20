@@ -2661,6 +2661,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kasane-git-daemon"
+version = "0.0.1"
+dependencies = [
+ "anyhow",
+ "kasane-git-protocol",
+ "postcard",
+ "serde",
+]
+
+[[package]]
 name = "kasane-git-protocol"
 version = "0.0.1"
 dependencies = [

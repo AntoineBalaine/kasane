@@ -1,0 +1,19 @@
+[package]
+name = "kasane-git-daemon"
+version = "0.0.1"
+edition.workspace = true
+license.workspace = true
+description = "Background git daemon for kasane plugins. Serves ls-tree, diff, and blame queries over a unix socket."
+
+[[bin]]
+name = "kasane-git-daemon"
+path = "src/main.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+serde = { workspace = true }
+postcard = { workspace = true }
+kasane-git-protocol = { path = "../kasane-git-protocol" }
