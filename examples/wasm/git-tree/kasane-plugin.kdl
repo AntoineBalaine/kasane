@@ -1,0 +1,9 @@
+plugin "git_tree" abi_version="6.4.0"
+
+handlers {
+    flags "io-handler"
+}
+
+view {
+    deps "options"
+}

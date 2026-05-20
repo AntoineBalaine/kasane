@@ -1,0 +1,18 @@
+[package]
+name = "kasane-wasm-git-tree"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+kasane-plugin-sdk = { path = "../../../kasane-plugin-sdk" }
+kasane-git-protocol = { path = "../../../kasane-git-protocol" }
+wit-bindgen = "0.53"
+
+[profile.release]
+opt-level = "s"
+lto = true
