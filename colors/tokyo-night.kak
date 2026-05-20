@@ -1,13 +1,20 @@
-# Tokyo Night (Storm) colorscheme for Kakoune.
+# Tokyo Night (Night variant, pure-black background) colorscheme for Kakoune.
 #
-# Translated from folke/tokyonight.nvim's storm palette to kakoune faces.
-# Use with `:colorscheme tokyo-night` (sourced automatically when the file
-# lives at ~/.config/kak/colors/tokyo-night.kak).
+# Based on folke/tokyonight.nvim's `night` palette, with the editor
+# background overridden to #000000 (pure black) and side panels kept
+# fully black for consistency. Selections, cursor line, and other
+# active-region highlights use the Night palette's normal bg as the
+# subtle "lifted" surface so they stand out against pure black.
 #
-# Palette anchors (see folke/tokyonight.nvim/lua/tokyonight/colors/storm.lua):
-#   bg              #24283b   editor background
-#   bg_dark         #1f2335   sidebar / status bar
-#   bg_highlight    #292e42   active selection / current line
+# Use with `:colorscheme tokyo-night`.
+#
+# Palette anchors (see folke/tokyonight.nvim/lua/tokyonight/colors/night.lua,
+# with bg overrides for the pure-black variant):
+#   bg              #000000   editor background (override; Night default #1a1b26)
+#   bg_dark         #000000   sidebar / status bar (override; Night default #16161e)
+#   bg_highlight    #1a1b26   selection / cursor line (Night's default bg becomes
+#                             the "lifted" surface against pure black)
+#   bg_visual       #283457   selection background (Night's default)
 #   fg              #c0caf5   default text
 #   fg_dark         #a9b1d6   secondary text
 #   fg_gutter       #3b4261   line numbers, whitespace markers
@@ -54,31 +61,31 @@ set-face global DiffDelete      default,rgb:914c54
 set-face global DiffModified    default,rgb:6183bb
 
 # ----- core UI faces ---------------------------------------------------------
-set-face global Default            rgb:c0caf5,rgb:24283b
+set-face global Default            rgb:c0caf5,rgb:000000
 set-face global PrimarySelection   rgb:c0caf5,rgb:283457+fg
 set-face global SecondarySelection rgb:c0caf5,rgb:222742+fg
-set-face global PrimaryCursor      rgb:1f2335,rgb:c0caf5+fg
-set-face global PrimaryCursorEol   rgb:1f2335,rgb:a9b1d6+fg
-set-face global SecondaryCursor    rgb:1f2335,rgb:a9b1d6+fg
-set-face global SecondaryCursorEol rgb:1f2335,rgb:737aa2+fg
-set-face global LineNumbers        rgb:3b4261,rgb:24283b
-set-face global LineNumberCursor   rgb:737aa2,rgb:292e42
-set-face global LineNumbersWrapped rgb:3b4261,rgb:24283b
+set-face global PrimaryCursor      rgb:000000,rgb:c0caf5+fg
+set-face global PrimaryCursorEol   rgb:000000,rgb:a9b1d6+fg
+set-face global SecondaryCursor    rgb:000000,rgb:a9b1d6+fg
+set-face global SecondaryCursorEol rgb:000000,rgb:737aa2+fg
+set-face global LineNumbers        rgb:3b4261,rgb:000000
+set-face global LineNumberCursor   rgb:737aa2,rgb:1a1b26
+set-face global LineNumbersWrapped rgb:3b4261,rgb:000000
 set-face global MenuForeground     rgb:c0caf5,rgb:283457
-set-face global MenuBackground     rgb:a9b1d6,rgb:1f2335
-set-face global MenuInfo           rgb:565f89,rgb:1f2335
-set-face global Information        rgb:c0caf5,rgb:1f2335
+set-face global MenuBackground     rgb:a9b1d6,rgb:000000
+set-face global MenuInfo           rgb:565f89,rgb:000000
+set-face global Information        rgb:c0caf5,rgb:000000
 set-face global Error              rgb:f7768e,default
 set-face global DiagnosticError    rgb:f7768e,default
 set-face global DiagnosticWarning  rgb:e0af68,default
-set-face global StatusLine         rgb:a9b1d6,rgb:1f2335
-set-face global StatusLineMode     rgb:9ece6a,rgb:1f2335+b
-set-face global StatusLineInfo     rgb:7aa2f7,rgb:1f2335
-set-face global StatusLineValue    rgb:bb9af7,rgb:1f2335
-set-face global StatusCursor       rgb:1f2335,rgb:7aa2f7
+set-face global StatusLine         rgb:a9b1d6,rgb:000000
+set-face global StatusLineMode     rgb:9ece6a,rgb:000000+b
+set-face global StatusLineInfo     rgb:7aa2f7,rgb:000000
+set-face global StatusLineValue    rgb:bb9af7,rgb:000000
+set-face global StatusCursor       rgb:000000,rgb:7aa2f7
 set-face global Prompt             rgb:7aa2f7,default
 set-face global MatchingChar       rgb:ff9e64,default+b
 set-face global Whitespace         rgb:3b4261,default
 set-face global WrapMarker         rgb:3b4261,default
 set-face global BufferPadding      rgb:3b4261,default
-set-face global Search             rgb:1f2335,rgb:7aa2f7+b
+set-face global Search             rgb:000000,rgb:7aa2f7+b
