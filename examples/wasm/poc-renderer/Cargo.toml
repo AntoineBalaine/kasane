@@ -1,0 +1,18 @@
+[package]
+name = "kasane-wasm-poc-renderer"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+kasane-plugin-sdk = { path = "../../../kasane-plugin-sdk" }
+kasane-poc-protocol = { path = "../../../kasane-poc-protocol" }
+wit-bindgen = "0.53"
+
+[profile.release]
+opt-level = "s"
+lto = true
