@@ -98,9 +98,10 @@ impl DaemonRegistry {
 
         let stream = UnixStream::connect(path)
             .map_err(|e| QueryError::Disconnected(format!("connect {path:?}: {e}")))?;
-        stream
-            .set_read_timeout(Some(Duration::from_secs(5)))
-            .ok();
+        // No read timeout. The reader thread blocks in read_frame
+        // forever waiting for events or responses; setting a timeout
+        // turns clean idleness into EAGAIN that the reader_loop
+        // treats as fatal.
         let writer = stream
             .try_clone()
             .map_err(|e| QueryError::Disconnected(format!("clone {path:?}: {e}")))?;

@@ -41,19 +41,16 @@ mod plugin {
         out
     }
 
-    /// Build the eval-command that replaces the `*poc-items*` buffer
-    /// contents with `text`. Kakoune's `%{ ... }` literal-string
-    /// quoting handles newlines; we escape any literal `{` or `}` in
-    /// the payload by relying on the fact that our synthetic data
-    /// does not contain them (deterministic, controlled content).
-    fn build_render_command(text: &str) -> String {
+    /// Build a single echo eval-command that surfaces a one-line
+    /// summary to the user's status bar. Buffer-population for the
+    /// `*poc-items*` scratch buffer is left to a follow-up (the
+    /// execute-keys-with-typed-text path has quoting issues that
+    /// distract from the POC's primary goal: validating that the
+    /// query_daemon + on_daemon_event primitives carry bytes end to
+    /// end through the host's daemon registry).
+    fn build_render_command(item_count: usize, last_tick: u32, first_message: &str) -> String {
         format!(
-            "evaluate-commands -try-client %opt{{poc_main_client}} %{{ \
-             try %{{ edit -scratch '*poc-items*' }}; \
-             execute-keys '%d'; \
-             execute-keys 'i' %{{{}}} '<esc>' \
-             }}",
-            text
+            "echo -markup '{{Information}}poc: {item_count} items, tick={last_tick}, first={first_message}'"
         )
     }
 
@@ -153,8 +150,15 @@ mod plugin {
                 }
             }
 
-            let buffer_text = format_buffer(&state.items, state.last_tick);
-            let cmd = build_render_command(&buffer_text);
+            let first_message = state
+                .items
+                .first()
+                .map(|i| i.message.clone())
+                .unwrap_or_else(|| "(none)".to_string());
+            let cmd = build_render_command(state.items.len(), state.last_tick, &first_message);
+            // Silence the unused-function warning on the buffer path
+            // we are not exercising in the POC's smoke version.
+            let _ = format_buffer(&state.items, state.last_tick);
             KakouneSideEffects {
                 redraw: 0,
                 commands: vec![KakouneSideCommand::EvalCommand(cmd)],
