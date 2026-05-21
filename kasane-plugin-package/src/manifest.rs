@@ -178,7 +178,7 @@ pub enum ManifestError {
 }
 
 pub const CURRENT_MANIFEST_VERSION: u32 = 3;
-pub const HOST_ABI_VERSION: &str = "6.4.0";
+pub const HOST_ABI_VERSION: &str = "6.5.0";
 
 impl PluginManifest {
     /// Parse a `kasane-plugin.kdl` manifest.

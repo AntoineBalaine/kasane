@@ -440,3 +440,38 @@ mod tests {
         assert_eq!(ranges, vec![(1, 3)]);
     }
 }
+
+#[cfg(test)]
+mod fixture_tests {
+    use super::*;
+
+    #[test]
+    fn four_space_indent_with_shiftwidth_8_produces_no_ranges() {
+        let lines = vec![
+            "fn main() {",
+            "    if let Some(x) = get() {",
+            "        for item in x {",
+            "        }",
+            "    }",
+            "}",
+        ];
+        let levels = resolve_levels(&lines, 8, DEFAULT_FOLDIGNORE, DEFAULT_FOLDNESTMAX);
+        let ranges = ranges_from_levels(&levels);
+        assert!(ranges.is_empty(), "shiftwidth=8 collapses 4-space indentation to level 0, expected no ranges, got {ranges:?}");
+    }
+
+    #[test]
+    fn four_space_indent_with_shiftwidth_4_produces_ranges() {
+        let lines = vec![
+            "fn main() {",
+            "    if let Some(x) = get() {",
+            "        for item in x {",
+            "        }",
+            "    }",
+            "}",
+        ];
+        let levels = resolve_levels(&lines, 4, DEFAULT_FOLDIGNORE, DEFAULT_FOLDNESTMAX);
+        let ranges = ranges_from_levels(&levels);
+        assert!(!ranges.is_empty(), "shiftwidth=4 should produce ranges for 4-space indented code, got none");
+    }
+}

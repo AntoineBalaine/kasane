@@ -1,4 +1,4 @@
-plugin "git_diff" abi_version="6.4.0"
+plugin "git_diff" abi_version="6.5.0"
 
 capabilities {
     wasi "process" "monotonic-clock"

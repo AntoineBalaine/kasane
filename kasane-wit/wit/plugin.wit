@@ -1,4 +1,4 @@
-package kasane:plugin@6.4.0;
+package kasane:plugin@6.5.0;
 
 // When changing this interface, update the following files in sync:
 //   - kasane-wasm/src/host.rs        (host-side implementations)
@@ -86,6 +86,15 @@ package kasane:plugin@6.4.0;
 // `unicode-width` 0.2; plugins doing column alignment over arbitrary
 // user content must use the batch primitive to match host layout.
 // Pure additive — minor bump.
+//
+// WIT 6.5: adds `get-raw-lines-text` to `host-state` — returns the
+// actual buffer text sourced from the history backend, bypassing the
+// rendered-atom path that Kakoune's highlighters (e.g. `number-lines`)
+// contaminate with gutter characters. Plugins that compute indent
+// levels, fold ranges, or any whitespace-sensitive metric must use
+// this function rather than `get-lines-text` when Kakoune highlighters
+// are active. Falls back to rendered-atom text when the history backend
+// is unavailable (e.g. early in session init). Pure additive — minor bump.
 
 interface types {
     enum named-color {
@@ -1638,7 +1647,22 @@ interface host-state {
 
     /// Bulk retrieval of buffer line text. Range is [start, end) clamped to line count.
     /// Returns empty list when start >= end or start >= line count.
+    ///
+    /// **Warning**: returns rendered atoms concatenated, including gutter characters
+    /// injected by Kakoune highlighters (e.g. `number-lines`). Use `get-raw-lines-text`
+    /// when you need the actual buffer content for whitespace-sensitive computation.
     get-lines-text: func(start: u32, end: u32) -> list<string>;
+
+    /// Bulk retrieval of raw buffer line text, sourced from the history backend.
+    ///
+    /// Unlike `get-lines-text`, this function bypasses Kakoune's rendered-atom
+    /// path so highlighter-injected gutter characters (e.g. line numbers from
+    /// `number-lines`) do not appear in the returned strings. Use this for any
+    /// whitespace-sensitive computation such as indent-level or fold-range calculation.
+    ///
+    /// Range is [start, end) with 0-indexed line numbers, clamped to buffer length.
+    /// Returns empty list when start >= end or when the history backend is unavailable.
+    get-raw-lines-text: func(start: u32, end: u32) -> list<string>;
 
     /// Bulk retrieval of buffer line atoms (styled). Range is [start, end) clamped to line count.
     /// Returns empty list when start >= end or start >= line count.

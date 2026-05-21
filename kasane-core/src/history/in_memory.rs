@@ -150,6 +150,20 @@ impl HistoryBackend for InMemoryRing {
     }
 }
 
+/// Test utilities for InMemoryRing.
+pub mod test_utils {
+    use super::*;
+
+    /// Create an InMemoryRing pre-populated with text for testing.
+    pub fn new_with_text(text: impl Into<Arc<str>>) -> InMemoryRing {
+        let ring = InMemoryRing::new();
+        let buf = BufferId::new("test-buffer");
+        let sel = SelectionSet::empty(buf.clone(), BufferVersion::INITIAL);
+        ring.commit(text.into(), sel, buf, BufferVersion::INITIAL);
+        ring
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

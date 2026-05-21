@@ -339,6 +339,26 @@ impl bindings::kasane::plugin::host_state::Host for HostState {
             .collect()
     }
 
+    fn get_raw_lines_text(&mut self, start: u32, end: u32) -> Vec<String> {
+        use kasane_core::history::HistoryBackend;
+        let Some(history) = &self.history else {
+            return self.get_lines_text(start, end);
+        };
+        let version = history.current_version();
+        let Ok(snapshot) = history.snapshot(version) else {
+            return self.get_lines_text(start, end);
+        };
+        let s = start as usize;
+        let e = end as usize;
+        snapshot
+            .text
+            .lines()
+            .skip(s)
+            .take(e.saturating_sub(s))
+            .map(|l| l.to_string())
+            .collect()
+    }
+
     fn get_lines_atoms(
         &mut self,
         start: u32,
@@ -1680,5 +1700,79 @@ mod tests {
             None
         };
         assert_eq!(quarter_em_px, Some(3.5));
+    }
+
+    // --- WIT 6.5 (#?): get-raw-lines-text ---
+
+    #[test]
+    fn get_raw_lines_text_returns_raw_buffer_text_from_history() {
+        // Test the primary path: get_raw_lines_text should return actual buffer
+        // content from the history backend, not rendered atoms. This is critical
+        // for plugins that are sensitive to whitespace (indent-based fold, LSP
+        // offset calculations, etc.) when Kakoune highlighters like `number-lines`
+        // inject gutter characters into the rendered-atom stream.
+        let mut host = HostState::default();
+
+        // Create a populated history with multi-line text
+        let raw_text = "fn main() {\n  println!(\"hello\");\n}\n";
+        let history = kasane_core::history::in_memory::test_utils::new_with_text(raw_text);
+        host.history = Some(std::sync::Arc::new(history));
+
+        // get_raw_lines_text should return the actual lines, split by newlines
+        let result = host.get_raw_lines_text(0, 5);
+        assert_eq!(
+            result,
+            vec![
+                "fn main() {".to_string(),
+                "  println!(\"hello\");".to_string(),
+                "}".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn get_raw_lines_text_falls_back_to_rendered_atoms_when_history_unavailable() {
+        // When history is None (e.g. early in session init), get_raw_lines_text
+        // should gracefully fall back to the rendered-atom path via get_lines_text
+        // rather than return empty. This ensures plugins don't break if history
+        // hasn't been populated yet.
+        let mut host = HostState::default();
+        host.history = None;
+
+        // Populate lines with rendered atoms (simulating a draw event)
+        use kasane_core::protocol::Atom;
+        let line1 = vec![Atom::plain("fn ")];
+        let line2 = vec![Atom::plain("main() {}")];
+        host.lines = std::sync::Arc::new(vec![line1, line2]);
+
+        // get_raw_lines_text should return the same as get_lines_text when
+        // history is unavailable
+        let raw = host.get_raw_lines_text(0, 2);
+        let rendered = host.get_lines_text(0, 2);
+        assert_eq!(raw, rendered);
+        assert_eq!(raw, vec!["fn ".to_string(), "main() {}".to_string()]);
+    }
+
+    #[test]
+    fn get_raw_lines_text_range_clamping() {
+        // Verify range [start, end) is clamped to buffer length
+        let mut host = HostState::default();
+
+        // Use history for a more realistic test
+        let raw_text = "a\nb\nc\n";
+        let history = kasane_core::history::in_memory::test_utils::new_with_text(raw_text);
+        host.history = Some(std::sync::Arc::new(history));
+
+        // Request beyond buffer
+        let result = host.get_raw_lines_text(1, 100);
+        assert_eq!(result, vec!["b".to_string(), "c".to_string()]);
+
+        // Empty range
+        let result = host.get_raw_lines_text(2, 2);
+        assert!(result.is_empty());
+
+        // Start beyond buffer
+        let result = host.get_raw_lines_text(5, 10);
+        assert!(result.is_empty());
     }
 }

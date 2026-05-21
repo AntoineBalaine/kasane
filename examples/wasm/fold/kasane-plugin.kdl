@@ -1,7 +1,7 @@
-plugin "fold" abi_version="6.4.0"
+plugin "fold" abi_version="6.5.0"
 
 handlers {
-    flags "annotator"
+    flags "display-transform"
 }
 
 view {

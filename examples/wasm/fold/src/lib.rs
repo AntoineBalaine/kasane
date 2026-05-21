@@ -106,7 +106,7 @@ mod plugin {
                         let lines = if total == 0 {
                             Vec::new()
                         } else {
-                            host_state::get_lines_text(0, total)
+                            host_state::get_raw_lines_text(0, total)
                         };
                         for (i, line) in lines.iter().enumerate() {
                             log_debug(&format!(
