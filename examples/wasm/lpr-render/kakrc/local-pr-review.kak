@@ -689,6 +689,55 @@ define-command -hidden -params 1 lpr--jump-thread %{
     }
 }
 
+# Navigation: jump to the next/prev diff hunk in the current file,
+# relative to the cursor line. Reads kasane_lpr_diff_hunks (base64
+# JSON already in ui_options — no daemon round-trip needed). No wrap:
+# stops at the first/last hunk and says so.
+define-command lpr-jump-next-hunk \
+    -docstring 'lpr-jump-next-hunk: jump to the next diff hunk in this file' %{
+    lpr--jump-hunk next
+}
+define-command lpr-jump-prev-hunk \
+    -docstring 'lpr-jump-prev-hunk: jump to the previous diff hunk in this file' %{
+    lpr--jump-hunk prev
+}
+define-command -hidden -params 1 lpr--jump-hunk %{
+    evaluate-commands %sh{
+        case "$kak_buffile" in
+            "$kak_opt_lpr_repo_root"/*) rel=${kak_buffile#$kak_opt_lpr_repo_root/} ;;
+            *) printf "fail 'lpr-jump-hunk: buffer outside review repo'\n"; exit 0 ;;
+        esac
+        encoded=$(printf '%s' "$kak_opt_ui_options" \
+            | tr ' ' '\n' \
+            | grep '^kasane_lpr_diff_hunks=' \
+            | cut -d= -f2-)
+        if [ -z "$encoded" ]; then
+            printf "echo -markup %%{{Information}lpr: no diff hunks for this file}\n"
+            exit 0
+        fi
+        cur=$kak_cursor_line
+        decoded=$(printf '%s' "$encoded" | tr -- '-_' '+/' | base64 -d 2>/dev/null)
+        keys=$(printf '%s' "$decoded" | jq -r 'keys[]' 2>/dev/null)
+        starts=$(printf '%s' "$decoded" | jq -r --arg p "$rel" '.[$p] // [] | .[].new_start' 2>/dev/null)
+        printf "echo -debug 'lpr-jump-hunk: rel=%s cur=%s keys=%s starts=%s'\n" \
+            "$rel" "$cur" "$keys" "$starts"
+        if [ "$1" = "next" ]; then
+            target=$(printf '%s' "$decoded" \
+                | jq -r --arg p "$rel" --argjson cur "$cur" \
+                    '.[$p] // [] | map(if .new_start == 0 then 1 else .new_start end) | map(select(. > $cur)) | min | select(. != null)')
+        else
+            target=$(printf '%s' "$decoded" \
+                | jq -r --arg p "$rel" --argjson cur "$cur" \
+                    '.[$p] // [] | map(if .new_start == 0 then 1 else .new_start end) | map(select(. < $cur)) | max | select(. != null)')
+        fi
+        if [ -z "$target" ] || [ "$target" = "null" ]; then
+            printf "echo -markup %%{{Information}lpr: no %s hunk}\n" "$1"
+        else
+            printf "execute-keys '%sg'\n" "$target"
+        fi
+    }
+}
+
 # --- export -------------------------------------------------------------
 
 # Internal helper: send an ExportMarkdown or ExportJson request, open
@@ -1081,6 +1130,7 @@ Actions
   Edit existing thread           :lpr-comment-edit <id>
   Resolve / unresolve / delete   :lpr-resolve <id>, :lpr-unresolve <id>, :lpr-delete-thread <id>
   Jump between threads in file   :lpr-jump-next-comment, :lpr-jump-prev-comment
+  Jump between diff hunks        :lpr-jump-next-hunk, :lpr-jump-prev-hunk
   Threads overview               :lpr-threads
   Toggle inline thread previews  :lpr-toggle-inline-threads
   Sidebar (file list, kak-tree)  :lpr-sidebar-toggle, :lpr-sidebar-open, :lpr-sidebar-close
@@ -1099,3 +1149,4 @@ Actions
         printf "set-option buffer readonly true\n"
     }
 }
+

@@ -18,7 +18,7 @@
 # no need to redownload them.
 #
 # As of 2026-05-20 the kasane upstream rebase landed on the
-# `kasane-port` worktree at /tank/projects/kasane/kasane-port/.
+# `port` worktree at /tank/projects/kasane/worktrees/port/.
 # Plugin sources moved into `examples/wasm/<plugin>/` inside that
 # worktree, and the lpr daemon now lives in the kasane workspace as
 # `kasane-lpr-daemon`.
@@ -30,13 +30,13 @@
 
 set -euo pipefail
 
-KASANE_ROOT=/tank/projects/kasane/kasane-port
-KASANE_BIN=/tank/projects/kasane/kasane-port/target/debug/kasane
+KASANE_ROOT=/tank/projects/kasane/worktrees/port
+KASANE_BIN=/tank/projects/kasane/worktrees/port/target/debug/kasane
 PLUGINS_DIR=$KASANE_ROOT/examples/wasm
-FLASH_DIR=/tank/projects/kasane/flash.ts.kak
+FLASH_DIR=/tank/projects/kasane/external/flash.ts.kak
 KAKTREE_DIR=/tank/projects/kasane/external/kaktree
-LPR_DAEMON_BIN=/tank/projects/kasane/kasane-port/target/release/kasane-lpr-daemon
-GIT_DAEMON_BIN=/tank/projects/kasane/kasane-port/target/debug/kasane-git-daemon
+LPR_DAEMON_BIN=/tank/projects/kasane/worktrees/port/target/release/kasane-lpr-daemon
+GIT_DAEMON_BIN=/tank/projects/kasane/worktrees/port/target/debug/kasane-git-daemon
 
 # Build kasane if the binary doesn't exist
 if [ ! -x "$KASANE_BIN" ]; then
@@ -100,7 +100,7 @@ echo "==> Writing ~/.config/kak/kasane.kak"
 # run and must not be hand-edited (changes here would be lost). The user's
 # personal kakrc is left alone after the one-time bootstrap below.
 cat > ~/.config/kak/kasane.kak <<KAKRC
-source "/tank/projects/kasane/flash.ts.kak/flash.kak"
+source "/tank/projects/kasane/external/flash.ts.kak/flash.kak"
 
 map global normal <a-s> ': flash<ret>'
 
@@ -311,7 +311,7 @@ fi
 
 echo "==> Symlinking kasane and kak onto PATH ($BIN_DIR)"
 ln -sf "$KASANE_BIN" "$BIN_DIR/kasane"
-ln -sf /tank/projects/kasane/kakoune-master/src/kak "$BIN_DIR/kak"
+ln -sf /tank/projects/kasane/external/kakoune-master/src/kak "$BIN_DIR/kak"
 case ":$PATH:" in
     *":$BIN_DIR:"*) ;;
     *) echo "    note: $BIN_DIR is not on PATH; add it to your shell rc" ;;

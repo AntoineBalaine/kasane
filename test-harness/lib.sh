@@ -7,7 +7,7 @@
 set -e
 
 # Allow override; default to a known kasane install location.
-: "${KASANE_BIN:=/tank/projects/kasane/kasane/target/release/kasane}"
+: "${KASANE_BIN:=/tank/projects/kasane/worktrees/kasane/target/release/kasane}"
 : "${KAK_BIN:=/tank/projects/kasane/kakoune-master/src/kak}"
 
 command -v tmux >/dev/null || {

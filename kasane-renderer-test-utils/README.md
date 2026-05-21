@@ -12,7 +12,7 @@ for the full design.
 In your plugin's Cargo.toml:
 
     [dev-dependencies]
-    kasane-plugin-test-utils = { path = "/tank/projects/kasane/kasane/kasane-plugin-test-utils" }
+    kasane-plugin-test-utils = { path = "/tank/projects/kasane/worktrees/kasane/kasane-plugin-test-utils" }
     insta = "1"
 
 In `tests/render.rs`:

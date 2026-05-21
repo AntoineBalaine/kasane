@@ -2,7 +2,7 @@
 
 This document summarizes the features implemented in the `upstream_port` branch compared to the upstream master branch.
 
-**Branch**: `upstream_port` (worktree: `kasane-port`)  
+**Branch**: `upstream_port` (worktree: `port`)  
 **Commits Ahead**: 66 commits  
 **Changes**: 193 files changed, 19,970 insertions(+), 360 deletions(-)
 
