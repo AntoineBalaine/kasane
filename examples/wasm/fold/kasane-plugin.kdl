@@ -1,0 +1,9 @@
+plugin "fold" abi_version="6.4.0"
+
+handlers {
+    flags "annotator"
+}
+
+view {
+    deps "buffer-content" "options" "settings"
+}
