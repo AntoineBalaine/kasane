@@ -2,6 +2,73 @@
 
 ## [Unreleased]
 
+### Added — Upstream Kasane Port (66 commits, see [upstream-port-features.md](docs/upstream-port-features.md) for detailed breakdown)
+
+**Infrastructure & Daemons**
+- [`0df7972`](https://github.com/Yus314/kasane/commit/0df7972) — Import test-harness shell driver into kasane core
+- [`a0b1a1d`](https://github.com/Yus314/kasane/commit/a0b1a1d) — Import LPR backend (daemon + protocol) into kasane core
+- [`c7f8392`](https://github.com/Yus314/kasane/commit/c7f8392) — kasane-git-daemon binary serving ls-tree, diff, blame operations
+- [`d735230`](https://github.com/Yus314/kasane/commit/d735230) — Git protocol wire format for daemon-plugin communication
+- [`7dc92d9`](https://github.com/Yus314/kasane/commit/7dc92d9) — POC protocol wire format for daemon-plugin message passing
+- [`eb101ce`](https://github.com/Yus314/kasane/commit/eb101ce) — POC daemon serving ItemsList queries and Tick broadcasts
+
+**Daemon-Plugin Architecture**
+- [`a575318`](https://github.com/Yus314/kasane/commit/a575318) — Daemon registry + ui_option-driven registration in host
+- [`2ed232d`](https://github.com/Yus314/kasane/commit/2ed232d) — WIT extensions: query_daemon import and on_daemon_event Guest export
+- [`f634b74`](https://github.com/Yus314/kasane/commit/f634b74) — POC WASM plugin that queries daemon and renders to scratch buffer
+- [`de3de25`](https://github.com/Yus314/kasane/commit/de3de25) — POC kakrc commands: :poc-start, :poc-refresh, :poc-set-count, :poc-stop
+- [`08faa4f`](https://github.com/Yus314/kasane/commit/08faa4f) — POC renderer: populate *poc-items* scratch buffer via printf-multi-arg eval
+- [`fe5c344`](https://github.com/Yus314/kasane/commit/fe5c344) — POC: drop push-side machinery; daemon-plugin axis is pull-only
+
+**Git Integration Plugins**
+- [`ae52622`](https://github.com/Yus314/kasane/commit/ae52622) — git-tree WASM plugin + kakrc for consuming git daemon file listing
+- [`750cf57`](https://github.com/Yus314/kasane/commit/750cf57) — git-diff + git-blame tier-1 to tier-2 spawner rewrite for async operations
+
+**Plugin SDK & Framework**
+- [`e2e389d`](https://github.com/Yus314/kasane/commit/e2e389d) — Manifest tooling: KDL format + JSON schema + kdl-lsp integration
+- [`0520b71`](https://github.com/Yus314/kasane/commit/0520b71) — Plugin SDK pub/sub: route publish_value/on_subscription from impl block to Guest export
+- [`66e2e48`](https://github.com/Yus314/kasane/commit/66e2e48) — Import kasane-plugin-test-utils crate for native plugin unit testing
+- [`6b9004c`](https://github.com/Yus314/kasane/commit/6b9004c) — Bump ABI version to 6.4.0 in all plugin manifests
+
+**Example Plugins**
+- [`dafedfe`](https://github.com/Yus314/kasane/commit/dafedfe) — Import six renderer plugins under examples/wasm: cursor-line, indent-guides, scrollbar, git-diff, git-blame, git-tree
+- [`6078214`](https://github.com/Yus314/kasane/commit/6078214) — ABI 6.4 rebuild for indent-guides, scrollbar, lpr-diff, lpr-render plugins
+
+**LPR (Local PR Review) Integration**
+- [`5eed88f`](https://github.com/Yus314/kasane/commit/5eed88f) — LPR kakrc: add :lpr-stop teardown command
+
+**Host & Rendering Improvements**
+- [`8d06270`](https://github.com/Yus314/kasane/commit/8d06270) — Absolute file lines for annotators + cross-feature fixups
+- [`665f671`](https://github.com/Yus314/kasane/commit/665f671) — Host renderer fixes and WIT primitives for new plugin capabilities
+- [`5b8b638`](https://github.com/Yus314/kasane/commit/5b8b638) — Reinstate SegmentMap construction in Salsa view path
+
+**Plugin Compatibility & Fixes**
+- [`a991c65`](https://github.com/Yus314/kasane/commit/a991c65) — Preserve legacy annotate path for plugins with unified interline-only output (ABI 6.3 compatibility)
+- [`58a0fb7`](https://github.com/Yus314/kasane/commit/58a0fb7) — Drop lpr-threads workaround from scrollbar; scrollbar now consumes only git.diff.marks
+- [`e5f1360`](https://github.com/Yus314/kasane/commit/e5f1360) — Fix indent-guides: emit Insert before HideRange to satisfy INV-INLINE-1 invariant
+
+**Testing Infrastructure**
+- No additional test entries; comprehensive test harness integrated in commit [`0df7972`](https://github.com/Yus314/kasane/commit/0df7972)
+
+**Documentation**
+- [`35419c8`](https://github.com/Yus314/kasane/commit/35419c8) — Design doc: migrating LPR sidebar onto surfaces mechanic
+- [`596f2bc`](https://github.com/Yus314/kasane/commit/596f2bc) — Plugin cookbook: SDK macro routing requirement for pub/sub
+- [`2ec23ef`](https://github.com/Yus314/kasane/commit/2ec23ef) — Scoping doc: daemon-plugin three-piece architecture POC
+- [`9094961`](https://github.com/Yus314/kasane/commit/9094961) — Record final POC design decisions (2026-05-19)
+
+**Refactoring & Cleanup**
+- [`cbbb14e`](https://github.com/Yus314/kasane/commit/cbbb14e) — Refactor renderer-test-utils: rename, re-include in workspace, migrate off deleted upstream symbols
+
+**Bug Fixes**
+- [`42442b4`](https://github.com/Yus314/kasane/commit/42442b4) — POC: remove fatal read timeout in registry; simplify renderer; end-to-end smoke test passes
+
+**Color Schemes**
+- [`d683efb`](https://github.com/Yus314/kasane/commit/d683efb) — Tokyo Night (Storm) colorscheme
+- [`97e6b43`](https://github.com/Yus314/kasane/commit/97e6b43) — Tokyo Night (Night): switch to pure-black background variant
+
+**Editor Integrations**
+- [`5afc463`](https://github.com/Yus314/kasane/commit/5afc463) — Import scooter + tuicr kakrc wrappers under integrations/ directory
+
 ### Changed (BREAKING) — WIT 5.0.0 tier-typed handler exports (Phase B-5 of [ADR-044](docs/decisions.md#adr-044-handler--effect-tier-hierarchy), [#102](https://github.com/Yus314/kasane/issues/102))
 
 WIT bumps to `kasane:plugin@5.0.0`. The `runtime-effects` record is
